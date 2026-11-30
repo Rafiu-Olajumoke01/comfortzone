@@ -128,6 +128,7 @@ const mapService = (s) => ({
   price: Number(s.price) || 0,
   duration: s.duration_minutes,
   active: s.is_active,
+  image: s.image || "",
 });
 
 const downloadCsv = (filename, rows) => {
@@ -1279,9 +1280,19 @@ const AdminPage = () => {
                   className={`flex flex-wrap items-center justify-between gap-4 border border-black/10 bg-white p-5 ${s.active ? "" : "opacity-60"
                     }`}
                 >
-                  <div className="min-w-[180px]">
-                    <p className="font-extrabold text-black">{s.name}</p>
-                    <p className="text-xs text-black/50">{s.active ? "Customers can book this" : "Hidden from booking"}</p>
+                  <div className="flex min-w-[180px] items-center gap-4">
+                    {s.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={s.image} alt={s.name} className="h-16 w-16 shrink-0 object-cover" />
+                    ) : (
+                      <span className="flex h-16 w-16 shrink-0 items-center justify-center bg-black text-[#fdb515]">
+                        <Scissors className="h-6 w-6" aria-hidden />
+                      </span>
+                    )}
+                    <div>
+                      <p className="font-extrabold text-black">{s.name}</p>
+                      <p className="text-xs text-black/50">{s.active ? "Customers can book this" : "Hidden from booking"}</p>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-end gap-4">
                     <label className="text-xs font-bold text-black/60">
