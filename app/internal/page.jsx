@@ -261,9 +261,8 @@ const Stat = ({ label, value, note, delta }) => (
     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
       {delta != null && (
         <span
-          className={`inline-flex items-center gap-1 font-extrabold ${
-            delta >= 0 ? "text-green-700" : "text-red-600"
-          }`}
+          className={`inline-flex items-center gap-1 font-extrabold ${delta >= 0 ? "text-green-700" : "text-red-600"
+            }`}
         >
           {delta >= 0 ? (
             <TrendingUp className="h-3.5 w-3.5" aria-hidden />
@@ -292,11 +291,10 @@ const Chip = ({ active, onClick, children }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`border-2 px-4 py-2 text-xs font-extrabold capitalize transition ${
-      active
+    className={`border-2 px-4 py-2 text-xs font-extrabold capitalize transition ${active
         ? "border-[#fdb515] bg-[#fdb515] text-black"
         : "border-black/10 bg-white text-black hover:border-black/40"
-    }`}
+      }`}
   >
     {children}
   </button>
@@ -352,13 +350,13 @@ const AdminPage = () => {
   // styles + services forms
   const [styleFilter, setStyleFilter] = useState("All");
   const [draft, setDraft] = useState({ title: "", category: CATEGORIES[0], image: "" });
-  const [newSvc, setNewSvc] = useState({ name: "", price: "", duration: "30" });
+  const [newSvc, setNewSvc] = useState({ name: "", price: "", duration: "30", image: null });
 
   useEffect(() => {
     let user = null;
     try {
       user = JSON.parse(localStorage.getItem("user") || "null");
-    } catch {}
+    } catch { }
     if (!getTokens() || !user || user.role !== "admin") {
       clearTokens();
       window.location.href = "/login?next=/internal";
@@ -583,19 +581,21 @@ const AdminPage = () => {
     const name = newSvc.name.trim();
     if (!name || !Number(newSvc.price)) return;
     try {
+      const form = new FormData();
+      form.append("name", name);
+      form.append("description", "");
+      form.append("price", Number(newSvc.price));
+      form.append("duration_minutes", Number(newSvc.duration) || 30);
+      form.append("is_active", "true");
+      if (newSvc.image) form.append("image", newSvc.image);
+
       const created = await api("/api/services/admin/", {
         method: "POST",
         auth: true,
-        body: {
-          name,
-          description: "",
-          price: Number(newSvc.price),
-          duration_minutes: Number(newSvc.duration) || 30,
-          is_active: true,
-        },
+        body: form,
       });
       setServices((list) => [...list, mapService(created)]);
-      setNewSvc({ name: "", price: "", duration: "30" });
+      setNewSvc({ name: "", price: "", duration: "30", image: null });
       notify("Service added.");
     } catch (err) {
       notify(errorText(err));
@@ -684,9 +684,8 @@ const AdminPage = () => {
               type="button"
               onClick={() => setTab(id)}
               aria-current={tab === id ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-3 px-4 py-3 text-sm font-bold transition ${
-                tab === id ? "bg-[#fdb515] text-black" : "text-white/70 hover:bg-white/10 hover:text-white"
-              }`}
+              className={`flex shrink-0 items-center gap-3 px-4 py-3 text-sm font-bold transition ${tab === id ? "bg-[#fdb515] text-black" : "text-white/70 hover:bg-white/10 hover:text-white"
+                }`}
             >
               <Icon className="h-4 w-4" aria-hidden />
               {label}
@@ -711,9 +710,8 @@ const AdminPage = () => {
               <Stat
                 label="Bookings today"
                 value={todays.length}
-                note={`${todays.filter((b) => b.status === "completed").length} done, ${
-                  todays.filter((b) => b.status !== "completed").length
-                } to go`}
+                note={`${todays.filter((b) => b.status === "completed").length} done, ${todays.filter((b) => b.status !== "completed").length
+                  } to go`}
               />
               <Stat
                 label="Revenue, last 30 days"
@@ -1278,9 +1276,8 @@ const AdminPage = () => {
               {services.map((s) => (
                 <li
                   key={s.id}
-                  className={`flex flex-wrap items-center justify-between gap-4 border border-black/10 bg-white p-5 ${
-                    s.active ? "" : "opacity-60"
-                  }`}
+                  className={`flex flex-wrap items-center justify-between gap-4 border border-black/10 bg-white p-5 ${s.active ? "" : "opacity-60"
+                    }`}
                 >
                   <div className="min-w-[180px]">
                     <p className="font-extrabold text-black">{s.name}</p>
@@ -1317,6 +1314,7 @@ const AdminPage = () => {
             </ul>
 
             <Panel title="Add a service" className="mt-8">
+              <input key={newSvc.image ? "has-image" : "no-image"} type="file" accept="image/*" onChange={(e) => setNewSvc((v) => ({ ...v, image: e.target.files?.[0] || null }))} className="mb-4 block w-full text-sm text-black file:mr-4 file:border-0 file:bg-black file:px-5 file:py-3 file:text-xs file:font-extrabold file:text-[#fdb515]" />
               <div className="grid gap-4 sm:grid-cols-4">
                 <input
                   value={newSvc.name}
@@ -1348,6 +1346,7 @@ const AdminPage = () => {
               <button
                 type="button"
                 onClick={addService}
+
                 disabled={!newSvc.name.trim() || !Number(newSvc.price)}
                 className={`${smallBtn} mt-4 inline-flex items-center gap-2 px-4 py-2.5 disabled:opacity-40`}
               >
