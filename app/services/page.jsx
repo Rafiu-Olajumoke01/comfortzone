@@ -27,7 +27,7 @@ const faqs = [
   },
   {
     q: "How do I pay?",
-    a: "We accept bank transfer only. We don't take cash.",
+    a: "You pay online when you book, by card, bank transfer, QR code or USSD.",
   },
   {
     q: "What if I need to cancel or change my time?",
@@ -149,9 +149,7 @@ const ServicesPage = () => {
                       {time}
                     </span>
                     <a
-                      href={whatsappLink(name)}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href="/booking"
                       style={slant}
                       className="bg-black px-8 py-2.5 text-sm font-extrabold uppercase tracking-wider text-white transition hover:bg-[#fdb515] hover:text-black"
                     >
