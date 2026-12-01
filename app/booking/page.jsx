@@ -134,10 +134,6 @@ const BookingPage = () => {
   }, []);
 
   useEffect(() => {
-    if (!getTokens()) {
-      router.replace("/login?next=/booking");
-      return;
-    }
     api("/api/services/")
       .then((list) => setServices(list.map(toService)))
       .catch(() => setServices([]));
@@ -150,6 +146,21 @@ const BookingPage = () => {
           phone: user.phone || "",
           email: user.email || "",
         }));
+      }
+    } catch (e) {
+      return;
+    }
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("cz_booking_draft") || "null");
+      if (saved && getTokens()) {
+        sessionStorage.removeItem("cz_booking_draft");
+        setService(saved.service);
+        setDay(saved.day);
+        setHour12(saved.hour12);
+        setMinute(saved.minute);
+        setAmpm(saved.ampm);
+        setDetails(saved.details);
+        setStep(3);
       }
     } catch (e) {
       return;
@@ -232,7 +243,23 @@ const BookingPage = () => {
     (step === 1 && dateTimeOk) ||
     (step === 2 && detailsOk);
 
+  const saveDraft = () => {
+    try {
+      sessionStorage.setItem(
+        "cz_booking_draft",
+        JSON.stringify({ service, day, hour12, minute, ampm, details })
+      );
+    } catch (e) {
+      return;
+    }
+  };
+
   const pay = async () => {
+    if (!getTokens()) {
+      saveDraft();
+      router.push("/login?next=/booking");
+      return;
+    }
     setPaying(true);
     setPayError("");
     try {
@@ -248,6 +275,7 @@ const BookingPage = () => {
       window.location.href = response.authorizationUrl;
     } catch (err) {
       if (err.status === 401) {
+        saveDraft();
         router.push("/login?next=/booking");
         return;
       }
