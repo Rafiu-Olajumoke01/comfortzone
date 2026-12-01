@@ -127,6 +127,23 @@ const ShopPage = () => {
     }
   };
 
+  const reject = async (id) => {
+    if (!window.confirm("Reject this booking?")) return;
+    setBusyId(id);
+    try {
+      const updated = await api(`/api/bookings/${id}/cancel/`, {
+        method: "POST",
+        auth: true,
+      });
+      setBookings((list) => list.map((b) => (b.id === id ? mapBooking(updated) : b)));
+      setToast("Booking rejected.");
+    } catch (err) {
+      setToast(errorText(err));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const today = now ? dayKey(0) : "";
   const waiting = bookings
     .filter((b) => b.status === "pending" && b.paid)
@@ -202,15 +219,25 @@ const ShopPage = () => {
                         {b.home && " · home visit"}
                       </span>
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => accept(b.id)}
-                      disabled={busyId === b.id}
-                      style={slant}
-                      className="bg-[#fdb515] px-10 py-4 text-sm font-extrabold uppercase tracking-wider text-black transition hover:bg-black hover:text-[#fdb515] disabled:opacity-40"
-                    >
-                      {busyId === b.id ? "Accepting..." : "Accept"}
-                    </button>
+                    <span className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => reject(b.id)}
+                        disabled={busyId === b.id}
+                        className="border-2 border-red-300 bg-red-50 px-6 py-4 text-sm font-extrabold uppercase tracking-wider text-red-700 transition hover:bg-red-600 hover:text-white disabled:opacity-40"
+                      >
+                        Reject
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => accept(b.id)}
+                        disabled={busyId === b.id}
+                        style={slant}
+                        className="bg-[#fdb515] px-10 py-4 text-sm font-extrabold uppercase tracking-wider text-black transition hover:bg-black hover:text-[#fdb515] disabled:opacity-40"
+                      >
+                        {busyId === b.id ? "Please wait..." : "Accept"}
+                      </button>
+                    </span>
                   </span>
                 </li>
               ))}
