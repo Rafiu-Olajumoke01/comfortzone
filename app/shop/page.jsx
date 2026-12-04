@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api";
-import { BellRing, Check, Clock, Scissors } from "lucide-react";
+import { BellRing, Check, Phone, Scissors } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 const serif = { fontFamily: "'Playfair Display', Georgia, serif" };
 const slant = { clipPath: "polygon(4% 0, 100% 0, 96% 100%, 0 100%)" };
@@ -10,6 +11,13 @@ const slant = { clipPath: "polygon(4% 0, 100% 0, 96% 100%, 0 100%)" };
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const POLL_MS = 8000;
+
+const STATUS_CLASS = {
+  pending: "bg-[#fdb515]/25 text-[#8a5f00]",
+  confirmed: "bg-black text-[#fdb515]",
+  completed: "bg-green-100 text-green-800",
+  cancelled: "bg-red-100 text-red-700",
+};
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -28,15 +36,11 @@ const timeLabel = (t) => {
   const [h, m] = t.split(":").map(Number);
   return `${h % 12 === 0 ? 12 : h % 12}:${pad(m)} ${h >= 12 ? "PM" : "AM"}`;
 };
-
-const clockLabel = (d) =>
-  `${d.getHours() % 12 === 0 ? 12 : d.getHours() % 12}:${pad(d.getMinutes())} ${
-    d.getHours() >= 12 ? "PM" : "AM"
-  }`;
-
 const mapBooking = (b) => ({
   id: b.id,
   name: String(b.customer_name || "Customer").split(" ")[0],
+  fullName: b.customer_name || "Customer",
+  phone: b.customer_phone || "",
   service: b.service_name,
   date: b.date,
   time: String(b.start_time).slice(0, 5),
@@ -46,11 +50,15 @@ const mapBooking = (b) => ({
 });
 
 const ShopPage = () => {
+  const router = useRouter();
   const [started, setStarted] = useState(false);
   const [bookings, setBookings] = useState([]);
   const [now, setNow] = useState(null);
   const [toast, setToast] = useState("");
   const [busyId, setBusyId] = useState(null);
+  const [role, setRole] = useState(null);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const audioRef = useRef(null);
   const seenRef = useRef(null);
 
@@ -105,6 +113,21 @@ const ShopPage = () => {
   }, [started]);
 
   useEffect(() => {
+    try {
+      const user = JSON.parse(localStorage.getItem("user") || "null");
+      if (!user) {
+        router.replace("/login?next=/shop");
+      } else if (user.role !== "barber") {
+        router.replace("/");
+      } else {
+        setRole("barber");
+      }
+    } catch {
+      router.replace("/");
+    }
+  }, [router]);
+
+  useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(""), 3000);
     return () => clearTimeout(t);
@@ -120,6 +143,23 @@ const ShopPage = () => {
       });
       setBookings((list) => list.map((b) => (b.id === id ? mapBooking(updated) : b)));
       setToast("Booking accepted.");
+    } catch (err) {
+      setToast(errorText(err));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const complete = async (id) => {
+    setBusyId(id);
+    try {
+      const updated = await api(`/api/bookings/${id}/status/`, {
+        method: "POST",
+        auth: true,
+        body: { status: "completed" },
+      });
+      setBookings((list) => list.map((b) => (b.id === id ? mapBooking(updated) : b)));
+      setToast("Marked as completed.");
     } catch (err) {
       setToast(errorText(err));
     } finally {
@@ -152,6 +192,17 @@ const ShopPage = () => {
     .filter((b) => b.date === today && (b.status === "confirmed" || b.status === "completed"))
     .sort((a, b) => a.time.localeCompare(b.time));
 
+  const q = query.trim().toLowerCase();
+  const allBookings = bookings
+    .filter(
+      (b) =>
+        (statusFilter === "all" || b.status === statusFilter) &&
+        (!q || `${b.fullName} ${b.phone} ${b.service}`.toLowerCase().includes(q))
+    )
+    .sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`));
+
+  if (role !== "barber") return null;
+
   if (!started) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center bg-black px-6 text-center">
@@ -176,20 +227,7 @@ const ShopPage = () => {
 
   return (
     <main className="min-h-screen bg-[#faf6ec]">
-      <header className="flex items-center justify-between border-b-4 border-[#fdb515] bg-black px-8 py-5">
-        <div>
-          <p className="text-3xl font-bold italic text-[#fdb515]" style={serif}>
-            Shop Bookings
-          </p>
-          <p className="text-xs text-white/50">{dateLabel(today)}</p>
-        </div>
-        <p className="flex items-center gap-3 text-3xl font-extrabold text-white">
-          <Clock className="h-6 w-6 text-[#fdb515]" aria-hidden />
-          {clockLabel(now)}
-        </p>
-      </header>
-
-      <div className="grid gap-8 p-8 lg:grid-cols-5">
+      <div className="grid gap-8 p-8 pt-28 lg:grid-cols-5">
         <section className="lg:col-span-3">
           <h2 className="mb-4 flex items-center gap-3 text-2xl font-bold italic text-black" style={serif}>
             <BellRing className="h-6 w-6 text-[#fdb515]" aria-hidden />
@@ -270,6 +308,106 @@ const ShopPage = () => {
           )}
         </section>
       </div>
+
+      <section className="px-8 pb-12">
+        <h2 className="mb-4 text-2xl font-bold italic text-black" style={serif}>
+          All bookings
+        </h2>
+
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search name, phone or service"
+            aria-label="Search bookings"
+            className="min-w-[220px] flex-1 border border-black/20 bg-white px-4 py-3 text-sm text-black outline-none focus:border-[#fdb515]"
+          />
+          {["all", "pending", "confirmed", "completed", "cancelled"].map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setStatusFilter(s)}
+              className={`border-2 px-4 py-2 text-xs font-extrabold capitalize transition ${
+                statusFilter === s
+                  ? "border-[#fdb515] bg-[#fdb515] text-black"
+                  : "border-black/10 bg-white text-black hover:border-black/40"
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+
+        {allBookings.length === 0 ? (
+          <p className="border border-dashed border-black/20 bg-white p-6 text-sm text-black/50">
+            No bookings match.
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {allBookings.map((b) => (
+              <li
+                key={b.id}
+                className="flex flex-wrap items-center justify-between gap-3 border border-black/10 bg-white p-4"
+              >
+                <span>
+                  <span className="block font-extrabold text-black">{b.fullName}</span>
+                  <span className="text-sm text-black/60">
+                    {b.service} · {dateLabel(b.date)}, {timeLabel(b.time)}
+                  </span>
+                </span>
+                <span className="flex flex-wrap items-center gap-2">
+                  {!b.paid && b.status !== "cancelled" && (
+                    <span className="bg-red-50 px-3 py-1 text-xs font-extrabold text-red-700">Unpaid</span>
+                  )}
+                  <span className={`px-3 py-1 text-xs font-extrabold capitalize ${STATUS_CLASS[b.status]}`}>
+                    {b.status}
+                  </span>
+                  {b.status === "pending" && b.paid && (
+                    <button
+                      type="button"
+                      onClick={() => accept(b.id)}
+                      disabled={busyId === b.id}
+                      className="bg-black px-3 py-1.5 text-xs font-extrabold text-[#fdb515] disabled:opacity-40"
+                    >
+                      Accept
+                    </button>
+                  )}
+                  {b.status === "confirmed" && (
+                    <button
+                      type="button"
+                      onClick={() => complete(b.id)}
+                      disabled={busyId === b.id}
+                      className="bg-black px-3 py-1.5 text-xs font-extrabold text-[#fdb515] disabled:opacity-40"
+                    >
+                      Complete
+                    </button>
+                  )}
+                  {(b.status === "pending" || b.status === "confirmed") && (
+                    <button
+                      type="button"
+                      onClick={() => reject(b.id)}
+                      disabled={busyId === b.id}
+                      className="border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 disabled:opacity-40"
+                    >
+                      {b.status === "pending" ? "Reject" : "Cancel"}
+                    </button>
+                  )}
+                  {b.phone && (
+                    <a
+                      href={`tel:${b.phone}`}
+                      aria-label={`Call ${b.fullName}`}
+                      className="flex h-8 w-8 items-center justify-center border border-black/15 text-black hover:bg-black hover:text-[#fdb515]"
+                    >
+                      <Phone className="h-4 w-4" aria-hidden />
+                    </a>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {toast && (
         <div
