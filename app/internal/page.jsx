@@ -50,7 +50,7 @@ const NAV = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "bookings", label: "Bookings", icon: CalendarDays },
   { id: "payments", label: "Payments", icon: CreditCard },
-  { id: "team", label: "Team", icon: Users },
+  { id: "team", label: "Barbers", icon: Users },
   { id: "styles", label: "Styles", icon: ImagePlus },
   { id: "services", label: "Services", icon: Scissors },
 ];
@@ -146,10 +146,7 @@ const downloadCsv = (filename, rows) => {
 /*  Sample data. Replace these with calls to your API when ready.      */
 /* ------------------------------------------------------------------ */
 
-const TEAM = [
-  { id: "mustapha", name: "Mustapha Oladimeji", clockedIn: true, since: "09:02" },
-  { id: "tunde", name: "Tunde", clockedIn: false, since: null },
-];
+const TEAM = [];
 
 const SERVICES_SEED = [
   { id: "classic-haircut", name: "Classic Haircut", price: 5000, duration: 30, active: true },
@@ -338,6 +335,18 @@ const AdminPage = () => {
   const [toast, setToast] = useState("");
   const [confirm, setConfirm] = useState(null);
 
+  // barbers
+  const [team, setTeam] = useState([]);
+  const [showBarberForm, setShowBarberForm] = useState(false);
+  const [savingBarber, setSavingBarber] = useState(false);
+  const [barberForm, setBarberForm] = useState({
+    first_name: "",
+    last_name: "",
+    email: "",
+    phone: "",
+    password: "",
+  });
+
   // bookings view
   const [query, setQuery] = useState("");
   const [range, setRange] = useState("all");
@@ -373,6 +382,9 @@ const AdminPage = () => {
           setToast(errorText(err));
         }
       });
+    api("/api/barbers/admin/team/", { auth: true })
+      .then((list) => setTeam(list))
+      .catch((err) => setToast(errorText(err)));
     setStyles(seedStyles());
     api("/api/services/admin/", { auth: true })
       .then((list) => setServices(list.map(mapService)))
@@ -576,6 +588,33 @@ const AdminPage = () => {
   const toggleService = (id) => {
     setServices((list) => list.map((s) => (s.id === id ? { ...s, active: !s.active } : s)));
     setServicesDirty(true);
+  };
+
+  const addBarber = async () => {
+    const f = barberForm;
+    if (!f.first_name.trim() || !f.email.trim() || f.password.length < 8) return;
+    setSavingBarber(true);
+    try {
+      const created = await api("/api/barbers/admin/team/", {
+        method: "POST",
+        auth: true,
+        body: {
+          first_name: f.first_name.trim(),
+          last_name: f.last_name.trim(),
+          email: f.email.trim(),
+          phone: f.phone.trim(),
+          password: f.password,
+        },
+      });
+      setTeam((list) => [...list, created]);
+      setBarberForm({ first_name: "", last_name: "", email: "", phone: "", password: "" });
+      setShowBarberForm(false);
+      notify("Barber added. They can now log in.");
+    } catch (err) {
+      notify(errorText(err));
+    } finally {
+      setSavingBarber(false);
+    }
   };
 
   const addService = async () => {
@@ -1071,17 +1110,94 @@ const AdminPage = () => {
             )}
           </div>
         )}
-
         {/* ============================== TEAM ============================== */}
         {tab === "team" && (
           <div>
-            <Title sub="Who is in the shop, and how each barber is doing.">Team</Title>
-            <ul className="grid gap-4 lg:grid-cols-2">
-              {TEAM.map((t) => {
-                const mine30 = stats.last30.filter((b) => b.barber === t.id);
-                const todayCount = todays.filter((b) => b.barber === t.id).length;
-                const next = todays.find((b) => b.barber === t.id && b.status !== "completed");
-                return (
+            <Title
+              sub="Barbers who can log in to the shop page and accept bookings."
+              action={
+                <button
+                  type="button"
+                  onClick={() => setShowBarberForm((v) => !v)}
+                  className={`${smallBtn} inline-flex items-center gap-2 px-4 py-2.5`}
+                >
+                  <Plus className="h-4 w-4" aria-hidden />
+                  {showBarberForm ? "Close" : "Add barber"}
+                </button>
+              }
+            >
+              Barbers
+            </Title>
+
+            {showBarberForm && (
+              <Panel
+                title="Add a barber"
+                sub="They log in with this email and password on the normal login page."
+                className="mb-6"
+              >
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <input
+                    value={barberForm.first_name}
+                    onChange={(e) => setBarberForm((v) => ({ ...v, first_name: e.target.value }))}
+                    placeholder="First name"
+                    aria-label="First name"
+                    className={inputClass}
+                  />
+                  <input
+                    value={barberForm.last_name}
+                    onChange={(e) => setBarberForm((v) => ({ ...v, last_name: e.target.value }))}
+                    placeholder="Last name"
+                    aria-label="Last name"
+                    className={inputClass}
+                  />
+                  <input
+                    type="email"
+                    value={barberForm.email}
+                    onChange={(e) => setBarberForm((v) => ({ ...v, email: e.target.value }))}
+                    placeholder="Email"
+                    aria-label="Email"
+                    className={inputClass}
+                  />
+                  <input
+                    type="tel"
+                    value={barberForm.phone}
+                    onChange={(e) => setBarberForm((v) => ({ ...v, phone: e.target.value }))}
+                    placeholder="Phone (optional)"
+                    aria-label="Phone"
+                    className={inputClass}
+                  />
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={barberForm.password}
+                    onChange={(e) => setBarberForm((v) => ({ ...v, password: e.target.value }))}
+                    placeholder="Password (at least 8 characters)"
+                    aria-label="Password"
+                    className={`${inputClass} sm:col-span-2`}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={addBarber}
+                  disabled={
+                    savingBarber ||
+                    !barberForm.first_name.trim() ||
+                    !barberForm.email.trim() ||
+                    barberForm.password.length < 8
+                  }
+                  style={slant}
+                  className={`${btnClass} mt-5`}
+                >
+                  {savingBarber ? "Please wait..." : "Create barber"}
+                </button>
+              </Panel>
+            )}
+
+            {team.length === 0 ? (
+              <Empty>No barbers yet. Tap Add barber to create the first one.</Empty>
+            ) : (
+              <ul className="grid gap-4 lg:grid-cols-2">
+                {team.map((t) => (
                   <li key={t.id} className="border border-black/10 bg-white p-6">
                     <div className="flex items-center gap-4">
                       <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black text-lg font-extrabold text-[#fdb515]">
@@ -1089,41 +1205,23 @@ const AdminPage = () => {
                       </span>
                       <div>
                         <p className="text-lg font-extrabold text-black">{t.name}</p>
-                        <p className="flex items-center gap-2 text-xs font-bold">
-                          <span className={`h-2.5 w-2.5 rounded-full ${t.clockedIn ? "bg-green-500" : "bg-black/30"}`} />
-                          <span className={t.clockedIn ? "text-green-700" : "text-black/50"}>
-                            {t.clockedIn ? `Clocked in since ${timeLabel(t.since)}` : "Not clocked in"}
+                        <p className="text-xs text-black/50">{t.email}</p>
+                        <p className="mt-1 flex items-center gap-2 text-xs font-bold">
+                          <span
+                            className={`h-2.5 w-2.5 rounded-full ${t.clocked_in ? "bg-green-500" : "bg-black/30"}`}
+                          />
+                          <span className={t.clocked_in ? "text-green-700" : "text-black/50"}>
+                            {t.clocked_in
+                              ? `Signed in today at ${timeLabel(t.since)}`
+                              : "Has not signed in today"}
                           </span>
                         </p>
                       </div>
                     </div>
-                    <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-                      <div className="bg-[#faf6ec] p-3">
-                        <p className="text-2xl font-extrabold text-black">{todayCount}</p>
-                        <p className="text-xs text-black/50">Today</p>
-                      </div>
-                      <div className="bg-[#faf6ec] p-3">
-                        <p className="text-2xl font-extrabold text-black">{mine30.length}</p>
-                        <p className="text-xs text-black/50">Last 30 days</p>
-                      </div>
-                      <div className="bg-[#faf6ec] p-3">
-                        <p className="text-2xl font-extrabold text-black">
-                          {shortMoney(mine30.reduce((s, b) => s + b.amount, 0)) || "₦0"}
-                        </p>
-                        <p className="text-xs text-black/50">Revenue</p>
-                      </div>
-                    </div>
-                    <p className="mt-4 flex items-center gap-2 text-sm text-black/60">
-                      <Clock className="h-4 w-4" aria-hidden />
-                      {next ? `Next: ${next.name} at ${timeLabel(next.time)}` : "No more bookings today"}
-                    </p>
                   </li>
-                );
-              })}
-            </ul>
-            <p className="mt-6 text-sm text-black/50">
-              New barbers are added by the owner in the admin panel. Clock-in times come from the Attendance records.
-            </p>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
