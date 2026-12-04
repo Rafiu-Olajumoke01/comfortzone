@@ -4,9 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CalendarPlus, Check, Clock, X } from "lucide-react";
-
-// Must be the same address you use in the booking page
-const API_URL = "";
+import { api } from "@/app/lib/api";
 
 const POLL_MS = 4000; // how often to re-check an unconfirmed payment
 const MAX_POLLS = 30; // about 2 minutes
@@ -116,10 +114,6 @@ const SuccessContent = () => {
       return undefined;
     }
 
-    if (!API_URL) {
-      setState("missing");
-      return undefined;
-    }
 
     // Real mode: ask your backend whether Paystack confirmed the payment.
     // GET {API_URL}/bookings/status/?reference=CZ-12345 should return:
@@ -132,13 +126,31 @@ const SuccessContent = () => {
 
     const check = async () => {
       try {
-        const res = await fetch(
-          `${API_URL}/bookings/status/?reference=${encodeURIComponent(reference)}`
+                const res = await api(
+          `/api/payments/verify/${encodeURIComponent(reference)}/`,
+          { auth: true }
         );
-        if (!res.ok) throw new Error("bad response");
-        const d = await res.json();
         if (cancelled) return;
 
+        const b = res.booking || {};
+        const toMins = (t) => {
+          const [h, m] = t.split(":").map(Number);
+          return h * 60 + m;
+        };
+        const d = {
+          status: res.status === "success" ? "paid" : res.status,
+          reference: res.reference,
+          service: b.service_name,
+          home_service: false,
+          date: b.date,
+          time: (b.start_time || "").slice(0, 5),
+          duration_minutes:
+            b.start_time && b.end_time
+              ? toMins(b.end_time) - toMins(b.start_time)
+              : 30,
+          name: b.customer_name,
+          amount_paid: res.amount,
+        };
         setData(d);
         if (d.status === "paid") {
           setState("paid");
@@ -286,7 +298,7 @@ const SuccessContent = () => {
           icon={<Check className="h-8 w-8" aria-hidden />}
           iconClass="bg-[#fdb515] text-black"
           title="You are booked!"
-          text={`A confirmation email is on its way to ${data.email}.`}
+          text="Your payment was received and your booking is confirmed."
         >
           <p className="mt-6 text-xs font-bold uppercase tracking-[0.25em] text-black/50">
             Booking reference
