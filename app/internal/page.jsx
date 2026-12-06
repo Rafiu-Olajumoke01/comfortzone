@@ -50,7 +50,7 @@ const NAV = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "bookings", label: "Bookings", icon: CalendarDays },
   { id: "payments", label: "Payments", icon: CreditCard },
-  { id: "team", label: "Team", icon: Users },
+  { id: "team", label: "Barbers", icon: Users },
   { id: "styles", label: "Styles", icon: ImagePlus },
   { id: "services", label: "Services", icon: Scissors },
 ];
@@ -128,6 +128,7 @@ const mapService = (s) => ({
   price: Number(s.price) || 0,
   duration: s.duration_minutes,
   active: s.is_active,
+  image: s.image || "",
 });
 
 const downloadCsv = (filename, rows) => {
@@ -145,10 +146,7 @@ const downloadCsv = (filename, rows) => {
 /*  Sample data. Replace these with calls to your API when ready.      */
 /* ------------------------------------------------------------------ */
 
-const TEAM = [
-  { id: "mustapha", name: "Mustapha Oladimeji", clockedIn: true, since: "09:02" },
-  { id: "tunde", name: "Tunde", clockedIn: false, since: null },
-];
+const TEAM = [];
 
 const SERVICES_SEED = [
   { id: "classic-haircut", name: "Classic Haircut", price: 5000, duration: 30, active: true },
@@ -261,9 +259,8 @@ const Stat = ({ label, value, note, delta }) => (
     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
       {delta != null && (
         <span
-          className={`inline-flex items-center gap-1 font-extrabold ${
-            delta >= 0 ? "text-green-700" : "text-red-600"
-          }`}
+          className={`inline-flex items-center gap-1 font-extrabold ${delta >= 0 ? "text-green-700" : "text-red-600"
+            }`}
         >
           {delta >= 0 ? (
             <TrendingUp className="h-3.5 w-3.5" aria-hidden />
@@ -292,11 +289,10 @@ const Chip = ({ active, onClick, children }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`border-2 px-4 py-2 text-xs font-extrabold capitalize transition ${
-      active
+    className={`border-2 px-4 py-2 text-xs font-extrabold capitalize transition ${active
         ? "border-[#fdb515] bg-[#fdb515] text-black"
         : "border-black/10 bg-white text-black hover:border-black/40"
-    }`}
+      }`}
   >
     {children}
   </button>
@@ -339,6 +335,18 @@ const AdminPage = () => {
   const [toast, setToast] = useState("");
   const [confirm, setConfirm] = useState(null);
 
+  // barbers
+  const [team, setTeam] = useState([]);
+  const [showBarberForm, setShowBarberForm] = useState(false);
+  const [savingBarber, setSavingBarber] = useState(false);
+  const [barberForm, setBarberForm] = useState({
+    first_name: "",
+    last_name: "",
+    email: "",
+    phone: "",
+    password: "",
+  });
+
   // bookings view
   const [query, setQuery] = useState("");
   const [range, setRange] = useState("all");
@@ -352,13 +360,13 @@ const AdminPage = () => {
   // styles + services forms
   const [styleFilter, setStyleFilter] = useState("All");
   const [draft, setDraft] = useState({ title: "", category: CATEGORIES[0], image: "" });
-  const [newSvc, setNewSvc] = useState({ name: "", price: "", duration: "30" });
+  const [newSvc, setNewSvc] = useState({ name: "", price: "", duration: "30", image: null });
 
   useEffect(() => {
     let user = null;
     try {
       user = JSON.parse(localStorage.getItem("user") || "null");
-    } catch {}
+    } catch { }
     if (!getTokens() || !user || user.role !== "admin") {
       clearTokens();
       window.location.href = "/login?next=/internal";
@@ -374,6 +382,9 @@ const AdminPage = () => {
           setToast(errorText(err));
         }
       });
+    api("/api/barbers/admin/team/", { auth: true })
+      .then((list) => setTeam(list))
+      .catch((err) => setToast(errorText(err)));
     setStyles(seedStyles());
     api("/api/services/admin/", { auth: true })
       .then((list) => setServices(list.map(mapService)))
@@ -579,23 +590,52 @@ const AdminPage = () => {
     setServicesDirty(true);
   };
 
+  const addBarber = async () => {
+    const f = barberForm;
+    if (!f.first_name.trim() || !f.email.trim() || f.password.length < 8) return;
+    setSavingBarber(true);
+    try {
+      const created = await api("/api/barbers/admin/team/", {
+        method: "POST",
+        auth: true,
+        body: {
+          first_name: f.first_name.trim(),
+          last_name: f.last_name.trim(),
+          email: f.email.trim(),
+          phone: f.phone.trim(),
+          password: f.password,
+        },
+      });
+      setTeam((list) => [...list, created]);
+      setBarberForm({ first_name: "", last_name: "", email: "", phone: "", password: "" });
+      setShowBarberForm(false);
+      notify("Barber added. They can now log in.");
+    } catch (err) {
+      notify(errorText(err));
+    } finally {
+      setSavingBarber(false);
+    }
+  };
+
   const addService = async () => {
     const name = newSvc.name.trim();
     if (!name || !Number(newSvc.price)) return;
     try {
+      const form = new FormData();
+      form.append("name", name);
+      form.append("description", "");
+      form.append("price", Number(newSvc.price));
+      form.append("duration_minutes", Number(newSvc.duration) || 30);
+      form.append("is_active", "true");
+      if (newSvc.image) form.append("image", newSvc.image);
+
       const created = await api("/api/services/admin/", {
         method: "POST",
         auth: true,
-        body: {
-          name,
-          description: "",
-          price: Number(newSvc.price),
-          duration_minutes: Number(newSvc.duration) || 30,
-          is_active: true,
-        },
+        body: form,
       });
       setServices((list) => [...list, mapService(created)]);
-      setNewSvc({ name: "", price: "", duration: "30" });
+      setNewSvc({ name: "", price: "", duration: "30", image: null });
       notify("Service added.");
     } catch (err) {
       notify(errorText(err));
@@ -684,9 +724,8 @@ const AdminPage = () => {
               type="button"
               onClick={() => setTab(id)}
               aria-current={tab === id ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-3 px-4 py-3 text-sm font-bold transition ${
-                tab === id ? "bg-[#fdb515] text-black" : "text-white/70 hover:bg-white/10 hover:text-white"
-              }`}
+              className={`flex shrink-0 items-center gap-3 px-4 py-3 text-sm font-bold transition ${tab === id ? "bg-[#fdb515] text-black" : "text-white/70 hover:bg-white/10 hover:text-white"
+                }`}
             >
               <Icon className="h-4 w-4" aria-hidden />
               {label}
@@ -711,9 +750,8 @@ const AdminPage = () => {
               <Stat
                 label="Bookings today"
                 value={todays.length}
-                note={`${todays.filter((b) => b.status === "completed").length} done, ${
-                  todays.filter((b) => b.status !== "completed").length
-                } to go`}
+                note={`${todays.filter((b) => b.status === "completed").length} done, ${todays.filter((b) => b.status !== "completed").length
+                  } to go`}
               />
               <Stat
                 label="Revenue, last 30 days"
@@ -1072,17 +1110,94 @@ const AdminPage = () => {
             )}
           </div>
         )}
-
         {/* ============================== TEAM ============================== */}
         {tab === "team" && (
           <div>
-            <Title sub="Who is in the shop, and how each barber is doing.">Team</Title>
-            <ul className="grid gap-4 lg:grid-cols-2">
-              {TEAM.map((t) => {
-                const mine30 = stats.last30.filter((b) => b.barber === t.id);
-                const todayCount = todays.filter((b) => b.barber === t.id).length;
-                const next = todays.find((b) => b.barber === t.id && b.status !== "completed");
-                return (
+            <Title
+              sub="Barbers who can log in to the shop page and accept bookings."
+              action={
+                <button
+                  type="button"
+                  onClick={() => setShowBarberForm((v) => !v)}
+                  className={`${smallBtn} inline-flex items-center gap-2 px-4 py-2.5`}
+                >
+                  <Plus className="h-4 w-4" aria-hidden />
+                  {showBarberForm ? "Close" : "Add barber"}
+                </button>
+              }
+            >
+              Barbers
+            </Title>
+
+            {showBarberForm && (
+              <Panel
+                title="Add a barber"
+                sub="They log in with this email and password on the normal login page."
+                className="mb-6"
+              >
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <input
+                    value={barberForm.first_name}
+                    onChange={(e) => setBarberForm((v) => ({ ...v, first_name: e.target.value }))}
+                    placeholder="First name"
+                    aria-label="First name"
+                    className={inputClass}
+                  />
+                  <input
+                    value={barberForm.last_name}
+                    onChange={(e) => setBarberForm((v) => ({ ...v, last_name: e.target.value }))}
+                    placeholder="Last name"
+                    aria-label="Last name"
+                    className={inputClass}
+                  />
+                  <input
+                    type="email"
+                    value={barberForm.email}
+                    onChange={(e) => setBarberForm((v) => ({ ...v, email: e.target.value }))}
+                    placeholder="Email"
+                    aria-label="Email"
+                    className={inputClass}
+                  />
+                  <input
+                    type="tel"
+                    value={barberForm.phone}
+                    onChange={(e) => setBarberForm((v) => ({ ...v, phone: e.target.value }))}
+                    placeholder="Phone (optional)"
+                    aria-label="Phone"
+                    className={inputClass}
+                  />
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={barberForm.password}
+                    onChange={(e) => setBarberForm((v) => ({ ...v, password: e.target.value }))}
+                    placeholder="Password (at least 8 characters)"
+                    aria-label="Password"
+                    className={`${inputClass} sm:col-span-2`}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={addBarber}
+                  disabled={
+                    savingBarber ||
+                    !barberForm.first_name.trim() ||
+                    !barberForm.email.trim() ||
+                    barberForm.password.length < 8
+                  }
+                  style={slant}
+                  className={`${btnClass} mt-5`}
+                >
+                  {savingBarber ? "Please wait..." : "Create barber"}
+                </button>
+              </Panel>
+            )}
+
+            {team.length === 0 ? (
+              <Empty>No barbers yet. Tap Add barber to create the first one.</Empty>
+            ) : (
+              <ul className="grid gap-4 lg:grid-cols-2">
+                {team.map((t) => (
                   <li key={t.id} className="border border-black/10 bg-white p-6">
                     <div className="flex items-center gap-4">
                       <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black text-lg font-extrabold text-[#fdb515]">
@@ -1090,41 +1205,23 @@ const AdminPage = () => {
                       </span>
                       <div>
                         <p className="text-lg font-extrabold text-black">{t.name}</p>
-                        <p className="flex items-center gap-2 text-xs font-bold">
-                          <span className={`h-2.5 w-2.5 rounded-full ${t.clockedIn ? "bg-green-500" : "bg-black/30"}`} />
-                          <span className={t.clockedIn ? "text-green-700" : "text-black/50"}>
-                            {t.clockedIn ? `Clocked in since ${timeLabel(t.since)}` : "Not clocked in"}
+                        <p className="text-xs text-black/50">{t.email}</p>
+                        <p className="mt-1 flex items-center gap-2 text-xs font-bold">
+                          <span
+                            className={`h-2.5 w-2.5 rounded-full ${t.clocked_in ? "bg-green-500" : "bg-black/30"}`}
+                          />
+                          <span className={t.clocked_in ? "text-green-700" : "text-black/50"}>
+                            {t.clocked_in
+                              ? `Signed in today at ${timeLabel(t.since)}`
+                              : "Has not signed in today"}
                           </span>
                         </p>
                       </div>
                     </div>
-                    <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-                      <div className="bg-[#faf6ec] p-3">
-                        <p className="text-2xl font-extrabold text-black">{todayCount}</p>
-                        <p className="text-xs text-black/50">Today</p>
-                      </div>
-                      <div className="bg-[#faf6ec] p-3">
-                        <p className="text-2xl font-extrabold text-black">{mine30.length}</p>
-                        <p className="text-xs text-black/50">Last 30 days</p>
-                      </div>
-                      <div className="bg-[#faf6ec] p-3">
-                        <p className="text-2xl font-extrabold text-black">
-                          {shortMoney(mine30.reduce((s, b) => s + b.amount, 0)) || "₦0"}
-                        </p>
-                        <p className="text-xs text-black/50">Revenue</p>
-                      </div>
-                    </div>
-                    <p className="mt-4 flex items-center gap-2 text-sm text-black/60">
-                      <Clock className="h-4 w-4" aria-hidden />
-                      {next ? `Next: ${next.name} at ${timeLabel(next.time)}` : "No more bookings today"}
-                    </p>
                   </li>
-                );
-              })}
-            </ul>
-            <p className="mt-6 text-sm text-black/50">
-              New barbers are added by the owner in the admin panel. Clock-in times come from the Attendance records.
-            </p>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
@@ -1278,13 +1375,22 @@ const AdminPage = () => {
               {services.map((s) => (
                 <li
                   key={s.id}
-                  className={`flex flex-wrap items-center justify-between gap-4 border border-black/10 bg-white p-5 ${
-                    s.active ? "" : "opacity-60"
-                  }`}
+                  className={`flex flex-wrap items-center justify-between gap-4 border border-black/10 bg-white p-5 ${s.active ? "" : "opacity-60"
+                    }`}
                 >
-                  <div className="min-w-[180px]">
-                    <p className="font-extrabold text-black">{s.name}</p>
-                    <p className="text-xs text-black/50">{s.active ? "Customers can book this" : "Hidden from booking"}</p>
+                  <div className="flex min-w-[180px] items-center gap-4">
+                    {s.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={s.image} alt={s.name} className="h-16 w-16 shrink-0 object-cover" />
+                    ) : (
+                      <span className="flex h-16 w-16 shrink-0 items-center justify-center bg-black text-[#fdb515]">
+                        <Scissors className="h-6 w-6" aria-hidden />
+                      </span>
+                    )}
+                    <div>
+                      <p className="font-extrabold text-black">{s.name}</p>
+                      <p className="text-xs text-black/50">{s.active ? "Customers can book this" : "Hidden from booking"}</p>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-end gap-4">
                     <label className="text-xs font-bold text-black/60">
@@ -1317,6 +1423,7 @@ const AdminPage = () => {
             </ul>
 
             <Panel title="Add a service" className="mt-8">
+              <input key={newSvc.image ? "has-image" : "no-image"} type="file" accept="image/*" onChange={(e) => setNewSvc((v) => ({ ...v, image: e.target.files?.[0] || null }))} className="mb-4 block w-full text-sm text-black file:mr-4 file:border-0 file:bg-black file:px-5 file:py-3 file:text-xs file:font-extrabold file:text-[#fdb515]" />
               <div className="grid gap-4 sm:grid-cols-4">
                 <input
                   value={newSvc.name}
@@ -1348,6 +1455,7 @@ const AdminPage = () => {
               <button
                 type="button"
                 onClick={addService}
+
                 disabled={!newSvc.name.trim() || !Number(newSvc.price)}
                 className={`${smallBtn} mt-4 inline-flex items-center gap-2 px-4 py-2.5 disabled:opacity-40`}
               >
