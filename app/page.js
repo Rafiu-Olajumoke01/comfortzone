@@ -4,6 +4,8 @@ import Services from "@/components/Services/Service";
 import AosInit from "@/components/AosInit";
 import Reviews from "@/components/Review/Review";
 import BookNow from "@/components/BookNow/BookNow";
+import PayQr from "@/components/PayQr/PayQr";
+
 
 const Home = () => {
   return (
@@ -12,6 +14,7 @@ const Home = () => {
       <Hero />
       <About />
       <Services />
+      <PayQr/>
       <Reviews />
       <BookNow />
     </>

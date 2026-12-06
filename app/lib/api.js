@@ -58,3 +58,13 @@ export async function api(path, { method = "GET", body, auth = false } = {}) {
   if (!res.ok) throw { status: res.status, data };
   return data;
 }
+
+export async function guestSignIn({ name, phone, email }) {
+  const data = await api("/api/auth/guest/", {
+    method: "POST",
+    body: { name, phone, email },
+  });
+  saveTokens(data);
+  localStorage.setItem("user", JSON.stringify(data.user));
+  return data;
+}

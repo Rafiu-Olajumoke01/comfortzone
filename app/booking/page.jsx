@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import AOS from "aos";
 import "aos/dist/aos.css";
-import { api, getTokens, errorText } from "@/app/lib/api";
+import { api, getTokens, clearTokens, guestSignIn, errorText } from "@/app/lib/api";
 import {
   Check,
   ChevronLeft,
@@ -16,7 +16,7 @@ import {
 
 const HEADER_IMAGE = "/background.jpg";
 
-const OPEN_HOURS = { default: [8, 18] };
+const OPEN_HOURS = { 0: [14, 19], default: [9, 20] };
 
 const MAX_MONTHS_AHEAD = 3;
 const MINUTE_STEP = 5;
@@ -56,7 +56,28 @@ const minutesLabel = (total) => {
   const hour = h % 12 === 0 ? 12 : h % 12;
   return `${hour}:${pad(m)} ${suffix}`;
 };
+const dateKey = (d) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+const parseTime = (text) => {
+  const m = text
+    .trim()
+    .toLowerCase()
+    .replace(/\./g, "")
+    .match(/^(\d{1,2})(?::?(\d{2}))?\s*(am|pm)?$/);
+  if (!m) return null;
+  let hour = Number(m[1]);
+  const min = m[2] ? Number(m[2]) : 0;
+  const suffix = m[3];
+  if (min > 59) return null;
+  if (suffix) {
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (suffix === "pm" ? 12 : 0);
+  } else if (hour < 13 || hour > 23) {
+    return null;
+  }
+  return hour * 60 + min;
+};
 const prettyDate = (day) =>
   `${DAY_NAMES[day.dow]}, ${day.dayNum} ${MONTH_NAMES[day.month].slice(0, 3)} ${day.year}`;
 
@@ -101,9 +122,8 @@ const BookingPage = () => {
   const [step, setStep] = useState(0);
   const [service, setService] = useState(null);
   const [day, setDay] = useState(null);
-  const [hour12, setHour12] = useState(null);
-  const [minute, setMinute] = useState(null);
-  const [ampm, setAmpm] = useState(null);
+ const [timeText, setTimeText] = useState("");
+const [dateText, setDateText] = useState("");
   const [details, setDetails] = useState({
     name: "",
     phone: "",
@@ -117,6 +137,7 @@ const BookingPage = () => {
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState("");
   const [services, setServices] = useState([]);
+  const [servicesState, setServicesState] = useState("loading");
 
   useEffect(() => {
     AOS.init({ duration: 900, easing: "ease-out-cubic", once: true });
@@ -135,8 +156,11 @@ const BookingPage = () => {
 
   useEffect(() => {
     api("/api/services/")
-      .then((list) => setServices(list.map(toService)))
-      .catch(() => setServices([]));
+      .then((list) => {
+        setServices(list.map(toService));
+        setServicesState("ready");
+      })
+      .catch(() => setServicesState("error"));
     try {
       const user = JSON.parse(localStorage.getItem("user") || "null");
       if (user) {
@@ -156,9 +180,8 @@ const BookingPage = () => {
         sessionStorage.removeItem("cz_booking_draft");
         setService(saved.service);
         setDay(saved.day);
-        setHour12(saved.hour12);
-        setMinute(saved.minute);
-        setAmpm(saved.ampm);
+        setDateText(saved.day ? saved.day.key : "");
+        setTimeText(saved.timeText || "");
         setDetails(saved.details);
         setStep(3);
       }
@@ -191,23 +214,31 @@ const BookingPage = () => {
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ];
 
-  const chooseDate = (d) => {
-    const dow = new Date(view.y, view.m, d).getDay();
+  const onDateChange = (e) => {
+    const value = e.target.value;
+    setDateText(value);
+    if (!value || value < minDate || value > maxDate) {
+      setDay(null);
+      return;
+    }
+    const [y, m, d] = value.split("-").map(Number);
     setDay({
-      key: `${view.y}-${pad(view.m + 1)}-${pad(d)}`,
-      year: view.y,
-      month: view.m,
+      key: value,
+      year: y,
+      month: m - 1,
       dayNum: d,
-      dow,
-      isToday:
-        dateValue(view.y, view.m, d) === dateValue(today.y, today.m, today.d),
+      dow: new Date(y, m - 1, d).getDay(),
+      isToday: dateValue(y, m - 1, d) === dateValue(today.y, today.m, today.d),
     });
   };
 
-  const timeChosen = hour12 !== null && minute !== null && ampm !== null;
-  const timeMinutes = timeChosen
-    ? ((hour12 % 12) + (ampm === "PM" ? 12 : 0)) * 60 + minute
-    : null;
+  const minDate = today ? dateKey(new Date(today.y, today.m, today.d)) : "";
+  const maxDate = today
+    ? dateKey(new Date(today.y, today.m + MAX_MONTHS_AHEAD, today.d))
+    : "";
+
+  const timeMinutes = parseTime(timeText);
+  const timeChosen = timeMinutes !== null;
   const time24 = timeChosen
     ? `${pad(Math.floor(timeMinutes / 60))}:${pad(timeMinutes % 60)}`
     : null;
@@ -247,7 +278,7 @@ const BookingPage = () => {
     try {
       sessionStorage.setItem(
         "cz_booking_draft",
-        JSON.stringify({ service, day, hour12, minute, ampm, details })
+        JSON.stringify({ service, day, timeText, details })
       );
     } catch (e) {
       return;
@@ -255,14 +286,16 @@ const BookingPage = () => {
   };
 
   const pay = async () => {
-    if (!getTokens()) {
-      saveDraft();
-      router.push("/login?next=/booking");
-      return;
-    }
     setPaying(true);
     setPayError("");
     try {
+      if (!getTokens()) {
+        await guestSignIn({
+          name: details.name.trim(),
+          phone: details.phone.trim(),
+          email: details.email.trim(),
+        });
+      }
       const homeNote = service.home
         ? `Home service: ${details.address.trim()}, ${details.area.trim()}. People: ${details.people}.`
         : "";
@@ -274,12 +307,13 @@ const BookingPage = () => {
       });
       window.location.href = response.authorizationUrl;
     } catch (err) {
+      if (err.status === 409) saveDraft();
       if (err.status === 401) {
-        saveDraft();
-        router.push("/login?next=/booking");
-        return;
+        clearTokens();
+        setPayError("Your session expired. Please tap Pay again.");
+      } else {
+        setPayError(errorText(err));
       }
-      setPayError(errorText(err));
       setPaying(false);
     }
   };
@@ -370,8 +404,13 @@ const BookingPage = () => {
                     Choose a service
                   </h2>
 
-                  {services.length === 0 && (
+                  {servicesState === "loading" && (
                     <p className="mt-6 text-sm text-black/60">Loading services...</p>
+                  )}
+                  {servicesState === "error" && (
+                    <p className="mt-6 text-sm font-semibold text-red-600">
+                      Could not load services. Please refresh the page.
+                    </p>
                   )}
 
                   <ul className="mt-6 space-y-3">
@@ -407,7 +446,7 @@ const BookingPage = () => {
                 </div>
               )}
 
-              {step === 1 && (
+                            {step === 1 && (
                 <div>
                   <h2
                     className="text-2xl font-bold italic text-black sm:text-3xl"
@@ -416,187 +455,74 @@ const BookingPage = () => {
                     Pick a date and time
                   </h2>
 
-                  {!today || !view ? (
-                    <p className="mt-6 text-sm text-black/60">Loading calendar...</p>
+                  {!today ? (
+                    <p className="mt-6 text-sm text-black/60">Loading...</p>
                   ) : (
-                    <>
-                      <p className="mt-6 text-xs font-extrabold uppercase tracking-wider text-black">
-                        Date
-                      </p>
-
-                      <div className="mt-3 border border-black/10 p-4">
-                        <div className="flex items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() => goMonth(-1)}
-                            disabled={!canGoPrev}
-                            aria-label="Previous month"
-                            className="flex h-10 w-10 items-center justify-center border border-black/20 text-black transition hover:bg-black hover:text-[#fdb515] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-black"
-                          >
-                            <ChevronLeft className="h-5 w-5" aria-hidden />
-                          </button>
-
-                          <select
-                            aria-label="Choose month"
-                            value={`${view.y}-${view.m}`}
-                            onChange={(e) => {
-                              const [y, m] = e.target.value.split("-").map(Number);
-                              setView({ y, m });
-                            }}
-                            className="border border-black/20 bg-white px-3 py-2 text-sm font-extrabold uppercase tracking-wider text-black outline-none focus:border-[#fdb515]"
-                          >
-                            {monthOptions.map((o) => (
-                              <option key={`${o.y}-${o.m}`} value={`${o.y}-${o.m}`}>
-                                {MONTH_NAMES[o.m]} {o.y}
-                              </option>
-                            ))}
-                          </select>
-
-                          <button
-                            type="button"
-                            onClick={() => goMonth(1)}
-                            disabled={!canGoNext}
-                            aria-label="Next month"
-                            className="flex h-10 w-10 items-center justify-center border border-black/20 text-black transition hover:bg-black hover:text-[#fdb515] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-black"
-                          >
-                            <ChevronRight className="h-5 w-5" aria-hidden />
-                          </button>
-                        </div>
-
-                        <div className="mt-4 grid grid-cols-7 gap-1 text-center">
-                          {WEEKDAYS.map((w) => (
-                            <span
-                              key={w}
-                              className="py-2 text-[11px] font-extrabold uppercase tracking-wider text-black/50"
-                            >
-                              {w}
-                            </span>
-                          ))}
-
-                          {calendarCells.map((d, i) => {
-                            if (d === null) return <span key={`blank-${i}`} />;
-
-                            const past =
-                              dateValue(view.y, view.m, d) <
-                              dateValue(today.y, today.m, today.d);
-                            const isToday =
-                              dateValue(view.y, view.m, d) ===
-                              dateValue(today.y, today.m, today.d);
-                            const selected =
-                              day &&
-                              day.year === view.y &&
-                              day.month === view.m &&
-                              day.dayNum === d;
-
-                            return (
-                              <button
-                                key={d}
-                                type="button"
-                                disabled={past}
-                                onClick={() => chooseDate(d)}
-                                className={`aspect-square text-sm font-bold transition ${
-                                  selected
-                                    ? "bg-[#fdb515] text-black"
-                                    : past
-                                    ? "cursor-not-allowed text-black/20"
-                                    : isToday
-                                    ? "border-2 border-[#fdb515] text-black hover:bg-[#fdb515]/20"
-                                    : "text-black hover:bg-black hover:text-[#fdb515]"
-                                }`}
-                              >
-                                {d}
-                              </button>
-                            );
-                          })}
-                        </div>
+                    <div className="mt-6 space-y-5">
+                      <div>
+                        <label htmlFor="date" className={labelClass}>
+                          Day and date
+                        </label>
+                        <input
+                          id="date"
+                          type="date"
+                          min={minDate}
+                          max={maxDate}
+                            value={dateText}
+                          onChange={onDateChange}
+                          className={inputClass}
+                        />
+                        {day && (
+                          <p className="mt-2 text-sm font-semibold text-black">
+                            {prettyDate(day)}
+                          </p>
+                        )}
                       </div>
 
-                      <p className="mt-8 text-xs font-extrabold uppercase tracking-wider text-black">
-                        Time{" "}
-                        <span className="font-semibold normal-case text-black/50">
-                          (Lagos time, any time you like)
-                        </span>
-                      </p>
-
-                      <div className="mt-3 space-y-5 border border-black/10 p-4">
-                        <div>
-                          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-black/50">
-                            Hour
-                          </p>
-                          <ul className="grid grid-cols-6 gap-2">
-                            {HOURS_12.map((h) => (
-                              <li key={h}>
-                                <button
-                                  type="button"
-                                  onClick={() => setHour12(h)}
-                                  className={`w-full ${choiceClass(hour12 === h)}`}
-                                >
-                                  {h}
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-
-                        <div>
-                          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-black/50">
-                            Minutes
-                          </p>
-                          <ul className="grid grid-cols-6 gap-2">
-                            {MINUTES.map((m) => (
-                              <li key={m}>
-                                <button
-                                  type="button"
-                                  onClick={() => setMinute(m)}
-                                  className={`w-full ${choiceClass(minute === m)}`}
-                                >
-                                  {pad(m)}
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-
-                        <div>
-                          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-black/50">
-                            AM / PM
-                          </p>
-                          <ul className="grid max-w-xs grid-cols-2 gap-2">
-                            {["AM", "PM"].map((p) => (
-                              <li key={p}>
-                                <button
-                                  type="button"
-                                  onClick={() => setAmpm(p)}
-                                  className={`w-full ${choiceClass(ampm === p)}`}
-                                >
-                                  {p}
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
+                      <div>
+                        <label htmlFor="time" className={labelClass}>
+                          Time
+                        </label>
+                        <input
+                          id="time"
+                          type="text"
+                          autoComplete="off"
+                          value={timeText}
+                          onChange={(e) => setTimeText(e.target.value)}
+                          placeholder="e.g. 9:00 AM or 2:30 PM"
+                          className={inputClass}
+                        />
+                        <p className="mt-1 text-[11px] text-black/50">
+                          Lagos time. Please type AM or PM.
+                        </p>
                       </div>
 
                       {timeChosen && !timeError && day && (
-                        <p className="mt-4 text-sm font-semibold text-black">
+                        <p className="text-sm font-semibold text-black">
                           Your time: {minutesLabel(timeMinutes)} on {prettyDate(day)}
                         </p>
                       )}
+                      {timeText.trim() !== "" && !timeChosen && (
+                        <p className="text-sm text-black/60">
+                          Type a time like 9:00 AM or 2:30 PM.
+                        </p>
+                      )}
                       {!day && (
-                        <p className="mt-4 text-sm text-black/60">
-                          Choose a date first, then your time.
+                        <p className="text-sm text-black/60">
+                          {dateText
+                            ? `Please choose a date within the next ${MAX_MONTHS_AHEAD} months.`
+                            : "Choose a date first."}
                         </p>
                       )}
                       {timeError && (
-                        <p className="mt-4 text-sm font-semibold text-red-600">
+                        <p className="text-sm font-semibold text-red-600">
                           {timeError}
                         </p>
                       )}
-                    </>
+                    </div>
                   )}
                 </div>
               )}
-
               {step === 2 && (
                 <div>
                   <h2

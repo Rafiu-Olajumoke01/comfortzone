@@ -14,6 +14,7 @@ const links = [
   { label: "Gallery", href: "/gallery" },
   { label: "About Us", href: "/about" },
   { label: "Contact", href: "/contact" },
+  { label: "Career", href: "/careers" },
 ];
 
 const Navbar = () => {
@@ -73,7 +74,7 @@ const Navbar = () => {
           </Link>
 
           {/* Desktop links */}
-          <ul className="hidden items-center gap-9 lg:flex">
+          <ul className="hidden items-center gap-6 lg:flex xl:gap-9">
             {links.map((link) => (
               <li key={link.label}>
                 <Link

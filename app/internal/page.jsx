@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, clearTokens, errorText, getTokens } from "../lib/api";
 import {
+  Banknote,
+  Briefcase,
   CalendarDays,
   Check,
-  Clock,
   CreditCard,
   Download,
   Eye,
@@ -20,69 +21,128 @@ import {
   Trash2,
   TrendingDown,
   TrendingUp,
+  UserPlus,
   Users,
+  Wallet,
   X,
 } from "lucide-react";
 
-/* ------------------------------------------------------------------ */
-/*  Config                                                             */
-/* ------------------------------------------------------------------ */
+/* ================================================================== */
+/*  1. CONFIG: class names and constants                               */
+/* ================================================================== */
 
-// Set to true once this page is wired to the backend. It sends anyone who is
-// not signed in as an admin to /login.
-const REQUIRE_ADMIN = false;
+// Palette: charcoal, not pure black.
+//   page   #1c1c1e   panels #262629   sidebar #131315   gold #fdb515
 
 const serif = { fontFamily: "'Playfair Display', Georgia, serif" };
 const slant = { clipPath: "polygon(4% 0, 100% 0, 96% 100%, 0 100%)" };
 
 const inputClass =
-  "w-full border border-black/20 bg-white px-4 py-3 text-sm text-black outline-none transition placeholder:text-black/40 focus:border-[#fdb515] focus:ring-2 focus:ring-[#fdb515]/40";
+  "w-full border border-white/15 bg-[#1c1c1e] px-4 py-3 text-sm text-white outline-none transition [color-scheme:dark] placeholder:text-white/35 focus:border-[#fdb515] focus:ring-1 focus:ring-[#fdb515]";
 const btnClass =
-  "bg-[#fdb515] px-8 py-3 text-xs font-extrabold uppercase tracking-wider text-black transition hover:bg-black hover:text-[#fdb515] disabled:cursor-not-allowed disabled:opacity-40";
+  "bg-[#fdb515] px-8 py-3 text-xs font-extrabold uppercase tracking-wider text-black transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40";
 const smallBtn =
-  "bg-black px-3 py-1.5 text-xs font-extrabold text-[#fdb515] transition hover:bg-[#fdb515] hover:text-black";
+  "bg-[#fdb515] px-3 py-1.5 text-xs font-extrabold text-black transition hover:bg-white disabled:opacity-40";
+const ghostBtn =
+  "border border-white/20 bg-transparent px-3 py-1.5 text-xs font-extrabold text-white transition hover:bg-white hover:text-black";
 const dangerBtn =
-  "border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 transition hover:bg-red-600 hover:text-white";
+  "border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-extrabold text-red-300 transition hover:bg-red-600 hover:text-white";
 const iconBtn =
-  "flex h-8 w-8 items-center justify-center border border-black/15 text-black transition hover:bg-black hover:text-[#fdb515]";
+  "flex h-8 w-8 items-center justify-center border border-white/15 bg-white/5 text-white transition hover:border-[#fdb515] hover:bg-[#fdb515] hover:text-black";
+const labelClass = "mb-2 block text-[11px] font-extrabold uppercase tracking-[0.15em] text-white/60";
+const thClass = "px-4 py-3 text-[11px] font-extrabold uppercase tracking-[0.12em]";
 
-const NAV = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "bookings", label: "Bookings", icon: CalendarDays },
-  { id: "payments", label: "Payments", icon: CreditCard },
-  { id: "team", label: "Barbers", icon: Users },
-  { id: "styles", label: "Styles", icon: ImagePlus },
-  { id: "services", label: "Services", icon: Scissors },
+const NAV_GROUPS = [
+  {
+    heading: "Main menu",
+    items: [
+      { id: "financial", label: "Financial", icon: Wallet },
+      { id: "overview", label: "Overview", icon: LayoutDashboard },
+      { id: "bookings", label: "Bookings", icon: CalendarDays },
+      { id: "walkins", label: "Walk-ins", icon: UserPlus },
+      { id: "payments", label: "Payments", icon: CreditCard },
+    ],
+  },
+  {
+    heading: "People",
+    items: [
+      { id: "team", label: "Barbers", icon: Users },
+      { id: "applications", label: "Applications", icon: Briefcase },
+    ],
+  },
+  {
+    heading: "Shop",
+    items: [
+      { id: "styles", label: "Styles", icon: ImagePlus },
+      { id: "services", label: "Services", icon: Scissors },
+    ],
+  },
 ];
 
-const STATUSES = ["pending", "confirmed", "completed", "cancelled"];
+// Admin never sees "pending": a booking only reaches this page once a barber has confirmed it.
+const STATUSES = ["confirmed", "completed", "cancelled"];
 const STATUS_CLASS = {
-  pending: "bg-[#fdb515]/25 text-[#8a5f00]",
-  confirmed: "bg-black text-[#fdb515]",
-  completed: "bg-green-100 text-green-800",
-  cancelled: "bg-red-100 text-red-700",
+  confirmed: "bg-sky-400/15 text-sky-300",
+  completed: "bg-emerald-400/15 text-emerald-300",
+  cancelled: "bg-red-400/15 text-red-300",
 };
 
-const METHODS = ["Card", "Transfer", "QR", "USSD"];
+const APP_STATUS = {
+  pending: { label: "Pending", cls: "bg-amber-400/15 text-amber-300" },
+  approved: { label: "Approved", cls: "bg-emerald-400/15 text-emerald-300" },
+  rejected: { label: "Rejected", cls: "bg-red-400/15 text-red-300" },
+  more_info: { label: "More info asked", cls: "bg-sky-400/15 text-sky-300" },
+};
+
+const SPECIALTY_LABEL = {
+  fade: "Fade",
+  kids_haircut: "Kids Haircut",
+  beard: "Beard",
+  hair_styling: "Hair Styling",
+  afro: "Afro",
+  other: "Other",
+};
+
+const METHODS = ["cash", "transfer", "pos"];
+const METHOD_LABEL = { online: "Online", cash: "Cash", transfer: "Transfer", pos: "POS" };
+const METHOD_COLOR = { online: "#fdb515", cash: "#34d399", transfer: "#38bdf8", pos: "#c084fc" };
+
 const CATEGORIES = ["Haircuts", "Fades", "Beards", "Line-ups"];
-const SLOTS = ["09:00", "10:00", "11:30", "12:30", "14:00", "15:30", "16:30", "18:00"];
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const PAGE_SIZE = 12;
+const POLL_MS = 30000;
+const WALKIN_CACHE = "cz_walkins";
 
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
+/* ================================================================== */
+/*  2. HELPERS                                                         */
+/* ================================================================== */
 
 const pad = (n) => String(n).padStart(2, "0");
 const money = (n) => `₦${Number(n).toLocaleString("en-NG")}`;
 const shortMoney = (n) =>
-  n >= 1000 ? `₦${(n / 1000).toFixed(n % 1000 ? 1 : 0)}k` : n ? `₦${n}` : "";
+  n >= 1000000
+    ? `₦${(n / 1000000).toFixed(n % 1000000 ? 1 : 0)}M`
+    : n >= 1000
+    ? `₦${(n / 1000).toFixed(n % 1000 ? 1 : 0)}k`
+    : n
+    ? `₦${Math.round(n)}`
+    : "₦0";
 
+// Rounds a number up to a clean chart ceiling: 1, 2, 5 or 10 times a power of ten.
+const niceMax = (v, floor = 1000) => {
+  if (v <= 0) return floor;
+  const power = Math.pow(10, Math.floor(Math.log10(v)));
+  const n = v / power;
+  const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
+  return Math.max(step * power, floor);
+};
+
+const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const dayKey = (offset) => {
   const d = new Date();
   d.setDate(d.getDate() + offset);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return keyOf(d);
 };
 const dateLabel = (key) => {
   const [y, m, d] = key.split("-").map(Number);
@@ -92,20 +152,27 @@ const timeLabel = (t) => {
   const [h, m] = t.split(":").map(Number);
   return `${h % 12 === 0 ? 12 : h % 12}:${pad(m)} ${h >= 12 ? "PM" : "AM"}`;
 };
+const appDate = (iso) =>
+  iso
+    ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+    : "";
 const greeting = () => {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 };
 const initials = (name) =>
-  name
+  (name || "?")
     .split(" ")
     .map((p) => p[0])
     .slice(0, 2)
     .join("")
     .toUpperCase();
-const whatsapp = (phone) => `https://wa.me/234${phone.replace(/^0/, "")}`;
+const whatsapp = (phone) => `https://wa.me/234${String(phone || "").replace(/^0/, "")}`;
+const firstName = (name) => (name ? name.split(" ")[0] : "Unassigned");
+const sum = (arr) => arr.reduce((s, b) => s + b.amount, 0);
 
 // Turns a booking from the API into the shape this page uses.
+// The API does not send a payment method yet, so live bookings count as online (Paystack).
 const mapBooking = (b) => ({
   id: b.id,
   ref: `CZ-${b.id}`,
@@ -117,10 +184,33 @@ const mapBooking = (b) => ({
   time: String(b.start_time).slice(0, 5),
   status: b.status,
   barber: b.barber,
-  barberFull: b.barber_name,
-  paid: b.is_paid,
-  home: false,
+  barberFull: b.barber_name || "",
+  paid: Boolean(b.is_paid),
+  method: "online",
+  walkIn: false,
 });
+
+// A walk-in is a customer who came to the shop and paid without booking.
+const mapWalkIn = (w) => {
+  const d = new Date(w.created_at || Date.now());
+  return {
+    id: `w-${w.id}`,
+    rawId: w.id,
+    ref: `WK-${w.id}`,
+    name: w.customer_name || "Walk-in customer",
+    phone: w.customer_phone || "",
+    service: w.service_name,
+    amount: Number(w.amount) || 0,
+    date: keyOf(d),
+    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    status: "completed",
+    barber: w.barber || null,
+    barberFull: w.barber_name || "",
+    paid: true,
+    method: METHODS.includes(w.payment_method) ? w.payment_method : "cash",
+    walkIn: true,
+  };
+};
 
 const mapService = (s) => ({
   id: s.id,
@@ -142,21 +232,19 @@ const downloadCsv = (filename, rows) => {
   URL.revokeObjectURL(url);
 };
 
-/* ------------------------------------------------------------------ */
-/*  Sample data. Replace these with calls to your API when ready.      */
-/* ------------------------------------------------------------------ */
+/* ================================================================== */
+/*  3. SAMPLE DATA (only shown when "Sample data" is ON)               */
+/* ================================================================== */
 
-const TEAM = [];
-
-const SERVICES_SEED = [
-  { id: "classic-haircut", name: "Classic Haircut", price: 5000, duration: 30, active: true },
-  { id: "fade", name: "Fade", price: 6000, duration: 45, active: true },
-  { id: "beard-trim", name: "Beard Trim", price: 3000, duration: 30, active: true },
-  { id: "lineup", name: "Line-up & Shape-up", price: 2000, duration: 30, active: true },
-  { id: "home-service", name: "Home Service", price: 15000, duration: 60, active: true },
+const DEMO_SERVICES = [
+  ["Classic Haircut", 5000],
+  ["Skin Fade", 6000],
+  ["Beard Trim", 3000],
+  ["Line-up & Shape-up", 2000],
+  ["Hair + Beard", 8000],
+  ["Home Service", 15000],
 ];
-
-const PEOPLE = [
+const DEMO_PEOPLE = [
   ["Tunde Bakare", "08031234567"],
   ["Emeka Obi", "08099887766"],
   ["David Adeyemi", "07012345678"],
@@ -167,12 +255,11 @@ const PEOPLE = [
   ["Femi Johnson", "08066778899"],
   ["Bayo Adewale", "07033445566"],
   ["Segun Ojo", "08122334455"],
-  ["Ahmed Yusuf", "09088776655"],
-  ["Peter Eze", "08011220099"],
 ];
+const DEMO_SLOTS = ["09:00", "10:30", "11:30", "12:30", "14:00", "15:30", "16:30", "18:00"];
 
-const seedBookings = () => {
-  let seed = 11;
+const makeDemoBookings = () => {
+  let seed = 7;
   const rnd = () => {
     seed = (seed * 9301 + 49297) % 233280;
     return seed / 233280;
@@ -180,38 +267,42 @@ const seedBookings = () => {
   const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
   const list = [];
 
-  const add = (offset, time, status) => {
-    const svc = pick(SERVICES_SEED);
-    const [name, phone] = pick(PEOPLE);
-    const n = list.length + 1;
+  const add = (offset, time, status, walkIn = false) => {
+    const [service, amount] = pick(DEMO_SERVICES);
+    const [name, phone] = pick(DEMO_PEOPLE);
+    const id = 9000 + list.length;
     list.push({
-      id: n,
-      ref: `CZ-${40000 + ((n * 731) % 59999)}`,
+      id,
+      ref: `${walkIn ? "WK" : "CZ"}-${id}`,
       name,
       phone,
-      service: svc.name,
-      amount: svc.price,
+      service,
+      amount,
       date: dayKey(offset),
       time,
       status,
-      method: pick(METHODS),
-      barber: pick(TEAM).id,
-      home: svc.id === "home-service",
+      barber: null,
+      barberFull: "",
+      paid: true,
+      method: walkIn ? pick(METHODS) : "online",
+      walkIn,
     });
   };
 
   ["09:30", "11:00", "13:00", "15:00", "17:00"].forEach((t, i) =>
-    add(0, t, ["completed", "confirmed", "confirmed", "pending", "pending"][i])
+    add(0, t, ["completed", "completed", "confirmed", "confirmed", "confirmed"][i])
   );
-  [
-    [1, "10:00", "pending"],
-    [1, "14:30", "confirmed"],
-    [2, "12:00", "pending"],
-    [3, "16:00", "confirmed"],
-    [5, "11:30", "pending"],
-  ].forEach(([o, t, s]) => add(o, t, s));
-  for (let i = 0; i < 40; i++) {
-    add(-(1 + Math.floor(i * 1.45)), pick(SLOTS), rnd() < 0.1 ? "cancelled" : "completed");
+  add(0, "10:15", "completed", true);
+  add(0, "12:40", "completed", true);
+  [[1, "10:00"], [1, "14:30"], [2, "12:00"], [3, "16:00"], [4, "11:30"]].forEach(([o, t]) =>
+    add(o, t, "confirmed")
+  );
+  for (let day = 1; day <= 60; day++) {
+    const count = 1 + Math.floor(rnd() * 3) + (day < 30 ? 1 : 0);
+    for (let k = 0; k < count; k++) {
+      const walkIn = rnd() < 0.25;
+      add(-day, pick(DEMO_SLOTS), walkIn ? "completed" : rnd() < 0.08 ? "cancelled" : "completed", walkIn);
+    }
   }
   return list;
 };
@@ -222,45 +313,50 @@ const seedStyles = () => [
   { id: 3, title: "Sharp line-up", category: "Line-ups", image: "", live: false },
 ];
 
-/* ------------------------------------------------------------------ */
-/*  Small UI pieces                                                    */
-/* ------------------------------------------------------------------ */
+/* ================================================================== */
+/*  4. SMALL UI PIECES                                                 */
+/* ================================================================== */
 
 const Title = ({ children, sub, action }) => (
-  <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+  <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-5">
     <div>
-      <h2 className="text-3xl font-bold italic text-black" style={serif}>
+      <h2 className="text-3xl font-bold italic text-white" style={serif}>
         {children}
       </h2>
-      {sub && <p className="mt-1 text-sm text-black/60">{sub}</p>}
+      {sub && <p className="mt-1 text-sm text-white/55">{sub}</p>}
     </div>
     {action}
   </div>
 );
 
-const Panel = ({ title, sub, children, className = "" }) => (
-  <section className={`border border-black/10 bg-white p-5 sm:p-6 ${className}`}>
+const Panel = ({ title, sub, badge, action, children, className = "" }) => (
+  <section className={`border border-white/10 border-t-2 border-t-[#fdb515] bg-[#262629] p-5 ${className}`}>
     {title && (
-      <div className="mb-4">
-        <h3 className="text-xl font-bold italic text-black" style={serif}>
-          {title}
-        </h3>
-        {sub && <p className="mt-0.5 text-xs text-black/50">{sub}</p>}
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-base font-extrabold text-white">{title}</h3>
+          {sub && <p className="mt-0.5 text-xs text-white/50">{sub}</p>}
+        </div>
+        {action ||
+          (badge && (
+            <span className="border border-white/15 px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white/50">
+              {badge}
+            </span>
+          ))}
       </div>
     )}
     {children}
   </section>
 );
 
-const Stat = ({ label, value, note, delta }) => (
-  <div className="border border-black/10 bg-white p-5">
-    <p className="text-xs font-bold uppercase tracking-wider text-black/50">{label}</p>
-    <p className="mt-2 text-3xl font-extrabold text-black">{value}</p>
+const Tile = ({ label, value, note, delta }) => (
+  <div className="border border-white/10 border-l-2 border-l-[#fdb515] bg-[#262629] p-4">
+    <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-white/50">{label}</p>
+    <p className="mt-2 text-3xl font-extrabold text-white">{value}</p>
     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
       {delta != null && (
         <span
-          className={`inline-flex items-center gap-1 font-extrabold ${delta >= 0 ? "text-green-700" : "text-red-600"
-            }`}
+          className={`inline-flex items-center gap-1 font-extrabold ${delta >= 0 ? "text-emerald-400" : "text-red-400"}`}
         >
           {delta >= 0 ? (
             <TrendingUp className="h-3.5 w-3.5" aria-hidden />
@@ -270,29 +366,40 @@ const Stat = ({ label, value, note, delta }) => (
           {Math.abs(delta)}%
         </span>
       )}
-      {note && <span className="text-black/50">{note}</span>}
+      {note && <span className="text-white/50">{note}</span>}
     </div>
   </div>
 );
 
 const Badge = ({ status }) => (
-  <span className={`inline-block px-3 py-1 text-xs font-extrabold capitalize ${STATUS_CLASS[status]}`}>
+  <span className={`inline-block px-3 py-1 text-xs font-extrabold capitalize ${STATUS_CLASS[status] || ""}`}>
     {status}
   </span>
 );
 
+const MethodBadge = ({ method, walkIn }) => (
+  <span
+    className="inline-flex items-center gap-2 border border-white/15 px-2.5 py-1 text-xs font-extrabold text-white/80"
+    title={walkIn ? "Walk-in" : "Booked online"}
+  >
+    <span className="h-2 w-2" style={{ background: METHOD_COLOR[method] }} />
+    {METHOD_LABEL[method]}
+  </span>
+);
+
 const Empty = ({ children }) => (
-  <p className="border border-dashed border-black/20 bg-white p-6 text-sm text-black/60">{children}</p>
+  <p className="border border-dashed border-white/20 bg-[#262629] p-6 text-sm text-white/60">{children}</p>
 );
 
 const Chip = ({ active, onClick, children }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`border-2 px-4 py-2 text-xs font-extrabold capitalize transition ${active
+    className={`border px-4 py-2 text-xs font-extrabold capitalize transition ${
+      active
         ? "border-[#fdb515] bg-[#fdb515] text-black"
-        : "border-black/10 bg-white text-black hover:border-black/40"
-      }`}
+        : "border-white/15 bg-transparent text-white/80 hover:border-white/50 hover:text-white"
+    }`}
   >
     {children}
   </button>
@@ -301,7 +408,7 @@ const Chip = ({ active, onClick, children }) => (
 const SearchBox = ({ value, onChange, placeholder }) => (
   <div className="relative min-w-[220px] flex-1">
     <Search
-      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-black/40"
+      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40"
       aria-hidden
     />
     <input
@@ -315,20 +422,118 @@ const SearchBox = ({ value, onChange, placeholder }) => (
   </div>
 );
 
-const Bar = ({ pct }) => (
-  <div className="h-2 w-full bg-black/10">
-    <div className="h-2 bg-[#fdb515]" style={{ width: `${pct}%` }} />
+// A "Label: value" pair.
+const Field = ({ label, children }) => (
+  <div>
+    <dt className="text-[10px] font-extrabold uppercase tracking-[0.15em] text-white/45">{label}</dt>
+    <dd className="mt-1 text-sm font-bold text-white">{children || "-"}</dd>
   </div>
 );
 
-/* ------------------------------------------------------------------ */
-/*  Page                                                               */
-/* ------------------------------------------------------------------ */
+const SectionLabel = ({ children }) => (
+  <p className="mb-3 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/60">
+    <span className="h-3 w-1 bg-[#fdb515]" />
+    {children}
+  </p>
+);
+
+// Vertical bar chart with grid lines and a value scale.
+// data = [{ key, total, label, tip }]
+const BarChart = ({ data, format = shortMoney, floor = 1000 }) => {
+  const max = niceMax(Math.max(...data.map((d) => d.total), 0), floor);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((p) => max * p);
+  const compact = data.length > 10;
+
+  return (
+    <div className="flex gap-3">
+      <div className="mt-5 flex h-52 w-12 shrink-0 flex-col-reverse justify-between text-right text-[10px] font-bold leading-none text-white/40">
+        {ticks.map((t) => (
+          <span key={t}>{format(t)}</span>
+        ))}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <div className="relative mt-5 h-52">
+          <div className="absolute inset-0 flex flex-col justify-between" aria-hidden>
+            {ticks.map((t) => (
+              <span key={t} className="h-px w-full bg-white/10" />
+            ))}
+          </div>
+
+          <div className={`relative flex h-full items-end ${compact ? "gap-1" : "gap-3"}`}>
+            {data.map((d, i) => {
+              const isLast = i === data.length - 1;
+              const pct = Math.max((d.total / max) * 100, d.total ? 2 : 0);
+              return (
+                <div key={d.key} className="flex h-full flex-1 items-end" title={d.tip}>
+                  <div
+                    className={`relative w-full transition-all ${isLast ? "bg-[#fdb515]" : "bg-white/30 hover:bg-white/60"}`}
+                    style={{ height: `${pct}%` }}
+                  >
+                    {!compact && d.total > 0 && (
+                      <span className="absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-bold text-white/75">
+                        {format(d.total)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className={`mt-2 flex ${compact ? "gap-1" : "gap-3"}`}>
+          {data.map((d) => (
+            <span key={d.key} className="flex-1 text-center text-[10px] font-bold text-white/50">
+              {d.label}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Horizontal bars. rows = [{ name, value, color? }]
+const HBars = ({ rows, format = (v) => v, showShare = true }) => {
+  const max = Math.max(...rows.map((r) => r.value), 1);
+  const total = rows.reduce((s, r) => s + r.value, 0) || 1;
+  return (
+    <ul className="space-y-4">
+      {rows.map((r) => (
+        <li key={r.name}>
+          <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+            <span className="truncate font-bold capitalize text-white">{r.name}</span>
+            <span className="shrink-0 text-white/60">
+              <span className="font-extrabold text-white">{format(r.value)}</span>
+              {showShare && <span className="ml-2 text-xs">{Math.round((r.value / total) * 100)}%</span>}
+            </span>
+          </div>
+          <div className="h-2 w-full bg-white/10">
+            <div
+              className="h-2 transition-all"
+              style={{ width: `${(r.value / max) * 100}%`, background: r.color || "#fdb515" }}
+            />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+/* ================================================================== */
+/*  5. THE PAGE                                                        */
+/* ================================================================== */
+
+const emptyWalkIn = { name: "", phone: "", service: "", custom: "", amount: "", method: "cash", barber: "" };
 
 const AdminPage = () => {
   const [ready, setReady] = useState(false);
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState("financial"); // financial statement is the landing page
   const [bookings, setBookings] = useState([]);
+  const [walkIns, setWalkIns] = useState([]);
+  const [showDemo, setShowDemo] = useState(false);
+  const [finDays, setFinDays] = useState(30);
   const [styles, setStyles] = useState([]);
   const [services, setServices] = useState([]);
   const [servicesDirty, setServicesDirty] = useState(false);
@@ -347,11 +552,24 @@ const AdminPage = () => {
     password: "",
   });
 
+  // applications
+  const [applications, setApplications] = useState([]);
+  const [appFilter, setAppFilter] = useState("all");
+  const [openApp, setOpenApp] = useState(null);
+  const [appNote, setAppNote] = useState("");
+  const [approveForm, setApproveForm] = useState({ email: "", password: "" });
+  const [approving, setApproving] = useState(false);
+
   // bookings view
   const [query, setQuery] = useState("");
   const [range, setRange] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [limit, setLimit] = useState(PAGE_SIZE);
+
+  // walk-ins view
+  const [walkForm, setWalkForm] = useState(emptyWalkIn);
+  const [savingWalk, setSavingWalk] = useState(false);
+  const [walkQuery, setWalkQuery] = useState("");
 
   // payments view
   const [payQuery, setPayQuery] = useState("");
@@ -362,35 +580,82 @@ const AdminPage = () => {
   const [draft, setDraft] = useState({ title: "", category: CATEGORIES[0], image: "" });
   const [newSvc, setNewSvc] = useState({ name: "", price: "", duration: "30", image: null });
 
+  const demoBookings = useMemo(() => makeDemoBookings(), []);
+
+  // Everything the admin sees. "pending" bookings (a barber has not confirmed yet) are left out,
+  // so a booking appears here as soon as its barber confirms it.
+  const data = useMemo(() => {
+    const base = [...(showDemo ? demoBookings : bookings), ...walkIns.map(mapWalkIn)];
+    return base.filter((b) => b.status !== "pending");
+  }, [showDemo, demoBookings, bookings, walkIns]);
+
+  /* ----------------------------- load data ----------------------------- */
+
   useEffect(() => {
     let user = null;
     try {
       user = JSON.parse(localStorage.getItem("user") || "null");
-    } catch { }
+    } catch {
+      user = null;
+    }
     if (!getTokens() || !user || user.role !== "admin") {
       clearTokens();
       window.location.href = "/login?next=/internal";
       return;
     }
-    api("/api/bookings/", { auth: true })
-      .then((list) => setBookings(list.map(mapBooking)))
-      .catch((err) => {
-        if (err?.status === 401) {
-          clearTokens();
-          window.location.href = "/login?next=/internal";
-        } else {
-          setToast(errorText(err));
+
+    const loadBookings = (first) =>
+      api("/api/bookings/", { auth: true })
+        .then((list) => {
+          const mapped = list.map(mapBooking);
+          setBookings(mapped);
+          if (first && mapped.filter((b) => b.status !== "pending").length === 0) setShowDemo(true);
+        })
+        .catch((err) => {
+          if (err?.status === 401) {
+            clearTokens();
+            window.location.href = "/login?next=/internal";
+          } else if (first) {
+            setToast(errorText(err));
+          }
+        });
+
+    loadBookings(true).finally(() => setReady(true));
+
+    // Walk-ins: use the API when it exists, otherwise fall back to what is saved on this device.
+    api("/api/walk-ins/", { auth: true })
+      .then((list) => setWalkIns(list))
+      .catch(() => {
+        try {
+          setWalkIns(JSON.parse(localStorage.getItem(WALKIN_CACHE) || "[]"));
+        } catch {
+          setWalkIns([]);
         }
       });
+
     api("/api/barbers/admin/team/", { auth: true })
       .then((list) => setTeam(list))
       .catch((err) => setToast(errorText(err)));
-    setStyles(seedStyles());
+    api("/api/barbers/admin/applications/", { auth: true })
+      .then((list) => setApplications(list))
+      .catch((err) => setToast(errorText(err)));
     api("/api/services/admin/", { auth: true })
       .then((list) => setServices(list.map(mapService)))
       .catch((err) => setToast(errorText(err)));
-    setReady(true);
+    setStyles(seedStyles());
+
+    // Keep bookings flowing in as barbers confirm them.
+    const timer = setInterval(() => loadBookings(false), POLL_MS);
+    return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(WALKIN_CACHE, JSON.stringify(walkIns));
+    } catch {
+      /* storage can be blocked, ignore */
+    }
+  }, [walkIns]);
 
   useEffect(() => {
     if (!toast) return;
@@ -399,158 +664,169 @@ const AdminPage = () => {
   }, [toast]);
 
   useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && setConfirm(null);
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setConfirm(null);
+        setOpenApp(null);
+      }
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Clear the login fields whenever a different application is opened.
+  useEffect(() => {
+    setApproveForm({ email: "", password: "" });
+  }, [openApp?.id]);
+
   /* ----------------------------- numbers ----------------------------- */
 
   const stats = useMemo(() => {
-    if (!ready) return null;
     const today = dayKey(0);
     const d30 = dayKey(-29);
     const d60 = dayKey(-59);
-    const total = (arr) => arr.reduce((s, b) => s + b.amount, 0);
-    const live = bookings.filter((b) => b.status !== "cancelled" && b.paid);
+
+    const live = data.filter((b) => b.status !== "cancelled" && b.paid);
     const last30 = live.filter((b) => b.date >= d30 && b.date <= today);
     const prev30 = live.filter((b) => b.date >= d60 && b.date < d30);
-    const upcoming = live.filter((b) => b.date > today);
-    const cancelled30 = bookings.filter(
-      (b) => b.status === "cancelled" && b.date >= d30 && b.date <= today
-    );
-    const week = Array.from({ length: 7 }, (_, i) => {
-      const key = dayKey(i - 6);
+
+    // One entry per day for the last 90 days. Charts slice what they need.
+    const days = Array.from({ length: 90 }, (_, i) => {
+      const key = dayKey(i - 89);
       const [y, m, d] = key.split("-").map(Number);
+      const dayRows = live.filter((b) => b.date === key);
+      const weekday = DAY_NAMES[new Date(y, m - 1, d).getDay()];
       return {
         key,
-        label: DAY_NAMES[new Date(y, m - 1, d).getDay()],
-        total: total(live.filter((b) => b.date === key)),
-        isToday: i === 6,
+        dayNum: d,
+        weekday,
+        total: sum(dayRows),
+        count: data.filter((b) => b.date === key && b.status !== "cancelled").length,
+        tip: `${weekday} ${d} ${MONTHS[m - 1]}`,
       };
     });
-    const weekMax = Math.max(...week.map((w) => w.total), 1);
 
-    const group = (arr, keyFn) => {
-      const map = new Map();
-      arr.forEach((b) => {
-        const k = keyFn(b);
-        const cur = map.get(k) || { name: k, count: 0, revenue: 0 };
-        cur.count += 1;
-        cur.revenue += b.amount;
-        map.set(k, cur);
-      });
-      return [...map.values()].sort((a, b) => b.count - a.count);
-    };
+    const customers = new Set(
+      data.filter((b) => b.status !== "cancelled").map((b) => b.phone || b.name)
+    ).size;
 
-    const revenue30 = total(last30);
-    const revenuePrev = total(prev30);
+    // Per-barber figures. The list comes from the real team, so a newly approved
+    // barber shows up straight away (with zeros) and no made-up names ever appear.
+    const barbers = team
+      .map((t) => {
+        const rows = data.filter((b) => b.barberFull === t.name && b.status !== "cancelled");
+        return {
+          name: t.name,
+          customers: new Set(rows.map((b) => b.phone || b.name)).size,
+          done: rows.filter((b) => b.status === "completed").length,
+        };
+      })
+      .sort((a, b) => b.done - a.done);
 
     return {
       today,
-      last30,
-      revenue30,
-      delta: revenuePrev ? Math.round(((revenue30 - revenuePrev) / revenuePrev) * 100) : null,
-      avgTicket: last30.length ? Math.round(revenue30 / last30.length) : 0,
-      upcomingCount: upcoming.length,
-      upcomingValue: total(upcoming),
-      cancelRate:
-        last30.length + cancelled30.length
-          ? Math.round((cancelled30.length / (last30.length + cancelled30.length)) * 100)
-          : 0,
-      allTimeValue: total(live),
-      week,
-      weekMax,
-      topServices: group(last30, (b) => b.service).slice(0, 5),
-      methods: group(last30, (b) => b.method),
+      live,
+      days,
+      customers,
+      barbers,
+      revenue30: sum(last30),
+      delta: sum(prev30) ? Math.round(((sum(last30) - sum(prev30)) / sum(prev30)) * 100) : null,
+      allTimeValue: sum(live),
+      upcomingCount: data.filter((b) => !b.walkIn && b.date > today && b.status !== "cancelled").length,
     };
-  }, [bookings, ready]);
+  }, [data, team]);
 
   if (!ready) {
     return (
-      <main className="min-h-screen bg-[#faf6ec] px-6 pt-32">
+      <main className="min-h-screen bg-[#1c1c1e] px-6 pt-32">
         <div className="mx-auto max-w-5xl animate-pulse space-y-4">
-          <div className="h-10 w-72 bg-black/10" />
+          <div className="h-10 w-72 bg-white/10" />
           <div className="grid gap-4 sm:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-28 bg-black/10" />
+              <div key={i} className="h-28 bg-white/10" />
             ))}
           </div>
-          <div className="h-64 bg-black/10" />
+          <div className="h-64 bg-white/10" />
         </div>
       </main>
     );
   }
 
   const { today } = stats;
-  const todays = bookings
+  const bookedData = data.filter((b) => !b.walkIn);
+  const walkData = data.filter((b) => b.walkIn);
+
+  const todays = bookedData
     .filter((b) => b.date === today && b.status !== "cancelled")
     .sort((a, b) => a.time.localeCompare(b.time));
-  const pending = bookings
-    .filter((b) => b.status === "pending")
-    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
-  const barberName = (id) =>
-    bookings.find((b) => b.barber === id)?.barberFull?.split(" ")[0] ?? "Unassigned";
+  const walkToday = walkData.filter((b) => b.date === today);
+  const upcoming = bookedData
+    .filter((b) => b.date > today && b.status !== "cancelled")
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
+    .slice(0, 5);
+  const pendingApps = applications.filter((a) => a.status === "pending").length;
+  const signedIn = team.filter((t) => t.clocked_in).length;
+
+  // Customers per day (overview chart): bookings plus walk-ins.
+  const countChart = stats.days.slice(-7).map((d, i, arr) => ({
+    key: d.key,
+    total: d.count,
+    tip: `${d.tip}: ${d.count} customers`,
+    label: i === arr.length - 1 ? "Today" : d.weekday,
+  }));
+
+  // Financial tab figures for the chosen range.
+  const finFrom = dayKey(-(finDays - 1));
+  const finPrevFrom = dayKey(-(finDays * 2 - 1));
+  const finRows = stats.live.filter((b) => b.date >= finFrom && b.date <= today);
+  const finPrev = stats.live.filter((b) => b.date >= finPrevFrom && b.date < finFrom);
+  const finTotal = sum(finRows);
+  const finOnline = sum(finRows.filter((b) => !b.walkIn));
+  const finWalk = sum(finRows.filter((b) => b.walkIn));
+  const finWalkCount = finRows.filter((b) => b.walkIn).length;
+  const finDelta = sum(finPrev) ? Math.round(((finTotal - sum(finPrev)) / sum(finPrev)) * 100) : null;
+  const finExpenses = showDemo ? Math.round(finTotal * 0.27) : null;
+
+  const finChart = stats.days.slice(-finDays).map((d, i, arr) => ({
+    key: d.key,
+    total: d.total,
+    tip: `${d.tip}: ${money(d.total)}`,
+    label: finDays === 7 ? (i === arr.length - 1 ? "Today" : d.weekday) : i % 5 === 4 ? d.dayNum : "",
+  }));
+
+  const serviceMap = new Map();
+  finRows.forEach((b) => serviceMap.set(b.service, (serviceMap.get(b.service) || 0) + b.amount));
+  const finServices = [...serviceMap.entries()]
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 6);
+
+  const finMethods = ["online", ...METHODS]
+    .map((m) => ({
+      name: METHOD_LABEL[m],
+      value: sum(finRows.filter((b) => b.method === m)),
+      color: METHOD_COLOR[m],
+    }))
+    .filter((r) => r.value > 0);
 
   /* ----------------------------- actions ----------------------------- */
 
   const notify = (text) => setToast(text);
 
-  const setStatus = async (id, status, message) => {
-    try {
-      const path =
-        status === "cancelled" ? `/api/bookings/${id}/cancel/` : `/api/bookings/${id}/status/`;
-      const updated = await api(path, {
-        method: "POST",
-        auth: true,
-        body: status === "cancelled" ? undefined : { status },
-      });
-      setBookings((list) => list.map((b) => (b.id === id ? mapBooking(updated) : b)));
-      notify(message);
-    } catch (err) {
-      notify(errorText(err));
-    }
-  };
-
-  const askCancel = (b) =>
-    setConfirm({
-      title: `Cancel ${b.name}'s booking?`,
-      body: `${money(b.amount)} was already paid. Any refund is sent to the customer directly, outside this page.`,
-      label: "Cancel booking",
-      run: () => setStatus(b.id, "cancelled", "Booking cancelled."),
-    });
-
-  const bookingActions = (b) => (
-    <div className="flex flex-wrap items-center gap-2">
-      {b.status === "pending" && (
-        <button type="button" className={smallBtn} onClick={() => setStatus(b.id, "confirmed", "Booking confirmed.")}>
-          Confirm
-        </button>
-      )}
-      {b.status === "confirmed" && (
-        <button type="button" className={smallBtn} onClick={() => setStatus(b.id, "completed", "Marked as completed.")}>
-          Complete
-        </button>
-      )}
-      {(b.status === "pending" || b.status === "confirmed") && (
-        <button type="button" className={dangerBtn} onClick={() => askCancel(b)}>
-          Cancel
-        </button>
-      )}
-      <a
-        href={whatsapp(b.phone)}
-        target="_blank"
-        rel="noreferrer"
-        aria-label={`WhatsApp ${b.name}`}
-        className={iconBtn}
-      >
-        <MessageCircle className="h-4 w-4" aria-hidden />
-      </a>
-      <a href={`tel:${b.phone}`} aria-label={`Call ${b.name}`} className={iconBtn}>
-        <Phone className="h-4 w-4" aria-hidden />
-      </a>
-    </div>
-  );
+  // Admin can only view bookings and contact the customer. Barbers confirm and complete them.
+  const bookingActions = (b) =>
+    b.phone ? (
+      <div className="flex items-center gap-2">
+        <a href={whatsapp(b.phone)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${b.name}`} className={iconBtn}>
+          <MessageCircle className="h-4 w-4" aria-hidden />
+        </a>
+        <a href={`tel:${b.phone}`} aria-label={`Call ${b.name}`} className={iconBtn}>
+          <Phone className="h-4 w-4" aria-hidden />
+        </a>
+      </div>
+    ) : (
+      <span className="text-xs text-white/40">No phone</span>
+    );
 
   const pickImage = (e) => {
     const file = e.target.files?.[0];
@@ -561,7 +837,7 @@ const AdminPage = () => {
     if (!draft.title.trim() || !draft.image) return;
     setStyles((list) => [{ id: Date.now(), ...draft, title: draft.title.trim(), live: true }, ...list]);
     setDraft({ title: "", category: CATEGORIES[0], image: "" });
-    notify("Style published to the gallery.");
+    notify("Style added.");
   };
 
   const toggleStyle = (id) =>
@@ -570,7 +846,7 @@ const AdminPage = () => {
   const askDeleteStyle = (s) =>
     setConfirm({
       title: `Delete "${s.title}"?`,
-      body: "This removes the style from your gallery. You can always upload it again.",
+      body: "This removes the style from your list.",
       label: "Delete style",
       run: () => {
         setStyles((list) => list.filter((x) => x.id !== s.id));
@@ -617,6 +893,67 @@ const AdminPage = () => {
     }
   };
 
+  const reviewApplication = async (id, status) => {
+    const app = applications.find((a) => a.id === id) || openApp;
+    setApproving(true);
+    try {
+      // Approving turns the applicant into a real barber: create their login first,
+      // and only mark the application approved if that worked.
+      let created = null;
+      if (status === "approved") {
+        const parts = (app.full_name || "").trim().split(/\s+/);
+        created = await api("/api/barbers/admin/team/", {
+          method: "POST",
+          auth: true,
+          body: {
+            first_name: parts[0] || "",
+            last_name: parts.slice(1).join(" "),
+            email: approveForm.email.trim(),
+            phone: app.phone || "",
+            password: approveForm.password,
+          },
+        });
+        setTeam((list) => [...list, created]);
+      }
+
+      const updated = await api(`/api/barbers/admin/applications/${id}/`, {
+        method: "PATCH",
+        auth: true,
+        body: { status, admin_note: appNote.trim() },
+      });
+      setApplications((list) => list.map((a) => (a.id === id ? updated : a)));
+
+      if (created) {
+        setOpenApp(null);
+        setTab("team");
+        notify(`${app.full_name} is now a barber and can log in.`);
+      } else {
+        setOpenApp(updated);
+        notify("Application updated.");
+      }
+    } catch (err) {
+      notify(errorText(err));
+    } finally {
+      setApproving(false);
+    }
+  };
+
+  const askDeleteBarber = (t) =>
+    setConfirm({
+      title: `Remove ${t.name}?`,
+      body: "They will no longer be able to log in or take bookings. Their past bookings stay in your records.",
+      label: "Remove barber",
+      run: async () => {
+        try {
+          await api(`/api/barbers/admin/team/${t.id}/`, { method: "DELETE", auth: true });
+          setTeam((list) => list.filter((x) => x.id !== t.id));
+          notify(`${t.name} removed.`);
+        } catch (err) {
+          notify(errorText(err));
+        }
+      },
+    });
+
   const addService = async () => {
     const name = newSvc.name.trim();
     if (!name || !Number(newSvc.price)) return;
@@ -629,11 +966,7 @@ const AdminPage = () => {
       form.append("is_active", "true");
       if (newSvc.image) form.append("image", newSvc.image);
 
-      const created = await api("/api/services/admin/", {
-        method: "POST",
-        auth: true,
-        body: form,
-      });
+      const created = await api("/api/services/admin/", { method: "POST", auth: true, body: form });
       setServices((list) => [...list, mapService(created)]);
       setNewSvc({ name: "", price: "", duration: "30", image: null });
       notify("Service added.");
@@ -660,10 +993,72 @@ const AdminPage = () => {
     }
   };
 
+  /* ----------------------------- walk-ins ----------------------------- */
+
+  const svcOptions = services.filter((s) => s.active).length
+    ? services.filter((s) => s.active).map((s) => ({ name: s.name, price: s.price }))
+    : DEMO_SERVICES.map(([name, price]) => ({ name, price }));
+
+  const walkServiceName = walkForm.service === "__other" ? walkForm.custom.trim() : walkForm.service;
+  const canSaveWalk = Boolean(walkServiceName) && Number(walkForm.amount) > 0;
+
+  const chooseWalkService = (value) => {
+    const found = svcOptions.find((s) => s.name === value);
+    setWalkForm((f) => ({ ...f, service: value, amount: found ? String(found.price) : f.amount }));
+  };
+
+  const addWalkIn = async () => {
+    if (!canSaveWalk) return;
+    setSavingWalk(true);
+    const barber = team.find((t) => String(t.id) === walkForm.barber);
+    const payload = {
+      customer_name: walkForm.name.trim(),
+      customer_phone: walkForm.phone.trim(),
+      service_name: walkServiceName,
+      amount: Number(walkForm.amount),
+      payment_method: walkForm.method,
+      barber: barber ? barber.id : null,
+    };
+    let saved;
+    let onlyHere = false;
+    try {
+      saved = await api("/api/walk-ins/", { method: "POST", auth: true, body: payload });
+    } catch (err) {
+      if (err?.status === 401) {
+        clearTokens();
+        window.location.href = "/login?next=/internal";
+        return;
+      }
+      // No walk-in endpoint yet: keep it on this device so nothing is lost.
+      onlyHere = true;
+      saved = { ...payload, id: Date.now(), barber_name: barber?.name || "", created_at: new Date().toISOString() };
+    }
+    setWalkIns((list) => [{ barber_name: barber?.name || "", ...saved }, ...list]);
+    setWalkForm(emptyWalkIn);
+    setSavingWalk(false);
+    notify(onlyHere ? "Walk-in recorded on this device only. Backend is not connected yet." : "Walk-in recorded.");
+  };
+
+  const askDeleteWalkIn = (b) =>
+    setConfirm({
+      title: `Remove ${b.ref}?`,
+      body: `${b.name} · ${b.service} · ${money(b.amount)}. This takes it out of your sales figures.`,
+      label: "Remove walk-in",
+      run: async () => {
+        try {
+          await api(`/api/walk-ins/${b.rawId}/`, { method: "DELETE", auth: true });
+        } catch {
+          /* local-only record, nothing to delete on the server */
+        }
+        setWalkIns((list) => list.filter((w) => w.id !== b.rawId));
+        notify("Walk-in removed.");
+      },
+    });
+
   /* ----------------------------- filtered lists ----------------------------- */
 
   const q = query.trim().toLowerCase();
-  const visibleBookings = bookings
+  const visibleBookings = bookedData
     .filter((b) => {
       if (statusFilter !== "all" && b.status !== statusFilter) return false;
       if (range === "today" && b.date !== today) return false;
@@ -677,224 +1072,338 @@ const AdminPage = () => {
       return range === "upcoming" || range === "today" ? order : -order;
     });
 
-  const statusCount = (s) => bookings.filter((b) => s === "all" || b.status === s).length;
+  const statusCount = (s) => bookedData.filter((b) => s === "all" || b.status === s).length;
 
-  const payState = (b) =>
-    b.status === "cancelled" ? "cancelled" : "paid";
+  const wq = walkQuery.trim().toLowerCase();
+  const visibleWalk = walkData
+    .filter((b) => !wq || `${b.name} ${b.phone} ${b.ref} ${b.service}`.toLowerCase().includes(wq))
+    .sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`));
+
+  const payState = (b) => (b.status === "cancelled" ? "cancelled" : b.paid ? "paid" : "unpaid");
+  const PAY_CLASS = {
+    paid: "bg-emerald-400/15 text-emerald-300",
+    unpaid: "bg-amber-400/15 text-amber-300",
+    cancelled: "bg-white/10 text-white/50",
+  };
 
   const pq = payQuery.trim().toLowerCase();
-  const visiblePayments = bookings
+  const visiblePayments = data
     .filter((b) => {
+      if (payFilter === "walk-in") return b.walkIn && (!pq || `${b.name} ${b.ref} ${b.service}`.toLowerCase().includes(pq));
       if (payFilter !== "all" && payState(b) !== payFilter) return false;
-      if (pq && !`${b.name} ${b.ref} ${b.method}`.toLowerCase().includes(pq)) return false;
+      if (pq && !`${b.name} ${b.ref} ${b.service}`.toLowerCase().includes(pq)) return false;
       return true;
     })
     .sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`));
 
+  const visibleApps = applications.filter((a) => appFilter === "all" || a.status === appFilter);
+  const visibleStyles = styles.filter((s) => styleFilter === "All" || s.category === styleFilter);
+
   const exportBookings = () =>
     downloadCsv("comfort-zone-bookings.csv", [
       ["Reference", "Customer", "Phone", "Service", "Date", "Time", "Barber", "Amount", "Status"],
-      ...visibleBookings.map((b) => [b.ref, b.name, b.phone, b.service, b.date, b.time, barberName(b.barber), b.amount, b.status]),
+      ...visibleBookings.map((b) => [b.ref, b.name, b.phone, b.service, b.date, b.time, firstName(b.barberFull), b.amount, b.status]),
     ]);
 
   const exportPayments = () =>
     downloadCsv("comfort-zone-payments.csv", [
-      ["Reference", "Customer", "Date", "Method", "Amount", "State"],
-      ...visiblePayments.map((b) => [b.ref, b.name, b.date, b.method, b.amount, payState(b)]),
+      ["Reference", "Customer", "Service", "Date", "Source", "Method", "Amount", "State"],
+      ...visiblePayments.map((b) => [
+        b.ref,
+        b.name,
+        b.service,
+        b.date,
+        b.walkIn ? "Walk-in" : "Booking",
+        METHOD_LABEL[b.method],
+        b.amount,
+        payState(b),
+      ]),
     ]);
 
-  const visibleStyles = styles.filter((s) => styleFilter === "All" || s.category === styleFilter);
+  const exportWalkIns = () =>
+    downloadCsv("comfort-zone-walk-ins.csv", [
+      ["Reference", "Customer", "Phone", "Service", "Date", "Time", "Barber", "Method", "Amount"],
+      ...visibleWalk.map((b) => [b.ref, b.name, b.phone, b.service, b.date, b.time, firstName(b.barberFull), METHOD_LABEL[b.method], b.amount]),
+    ]);
 
-  /* ----------------------------- render ----------------------------- */
+  const exportButton = (onClick) => (
+    <button type="button" onClick={onClick} className={`${ghostBtn} inline-flex items-center gap-2 px-4 py-2.5`}>
+      <Download className="h-4 w-4" aria-hidden /> Export CSV
+    </button>
+  );
+
+  const tableWrap = "hidden overflow-x-auto border border-white/10 bg-[#262629] md:block";
+  const theadClass = "bg-[#131315] text-white/70";
+  const tbodyClass = "divide-y divide-white/10";
+
+  /* ================================================================== */
+  /*  6. RENDER                                                          */
+  /* ================================================================== */
 
   return (
-    <main className="min-h-screen bg-[#faf6ec] pt-20 lg:flex">
-      {/* Sidebar */}
-      <aside className="flex flex-col bg-black text-white lg:sticky lg:top-20 lg:h-[calc(100vh-5rem)] lg:w-64 lg:shrink-0 lg:overflow-y-auto">
-        <div className="border-b-4 border-[#fdb515] px-6 py-6">
+    <main className="min-h-screen bg-[#1c1c1e] pt-20 text-white lg:flex">
+      {/* ---------------------------- Sidebar ---------------------------- */}
+      <aside className="flex flex-col bg-[#131315] text-white lg:sticky lg:top-20 lg:h-[calc(100vh-5rem)] lg:w-64 lg:shrink-0 lg:overflow-y-auto">
+        <div className="border-b-4 border-[#fdb515] px-6 py-5">
           <p className="text-2xl font-bold italic text-[#fdb515]" style={serif}>
-            Owner Dashboard
+            Comfort Zone
           </p>
-          <p className="mt-1 text-xs text-white/50">Comfort Zone, Ikorodu</p>
+          <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
+            Owner dashboard · Ikorodu
+          </p>
         </div>
-        <nav className="flex gap-1 overflow-x-auto p-3 lg:flex-col" aria-label="Dashboard sections">
-          {NAV.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              aria-current={tab === id ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-3 px-4 py-3 text-sm font-bold transition ${tab === id ? "bg-[#fdb515] text-black" : "text-white/70 hover:bg-white/10 hover:text-white"
-                }`}
-            >
-              <Icon className="h-4 w-4" aria-hidden />
-              {label}
-              {id === "bookings" && pending.length > 0 && (
-                <span className="ml-auto bg-white px-2 text-xs font-extrabold text-black">{pending.length}</span>
-              )}
-            </button>
+
+        <nav className="flex gap-1 overflow-x-auto p-3 lg:flex-col lg:gap-0" aria-label="Dashboard sections">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.heading} className="flex gap-1 lg:mb-4 lg:flex-col">
+              <p className="hidden px-4 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/30 lg:block">
+                {group.heading}
+              </p>
+              {group.items.map(({ id, label, icon: Icon }) => {
+                const count = id === "applications" ? pendingApps : 0;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setTab(id)}
+                    aria-current={tab === id ? "page" : undefined}
+                    className={`flex shrink-0 items-center gap-3 border-l-2 px-4 py-2.5 text-sm font-bold transition ${
+                      tab === id
+                        ? "border-[#fdb515] bg-white/10 text-white"
+                        : "border-transparent text-white/60 hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    <Icon className={`h-4 w-4 ${tab === id ? "text-[#fdb515]" : ""}`} aria-hidden />
+                    {label}
+                    {count > 0 && (
+                      <span className="ml-auto bg-[#fdb515] px-2 text-xs font-extrabold text-black">{count}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           ))}
         </nav>
+
         <p className="mt-auto hidden border-t border-white/10 px-6 py-4 text-xs text-white/40 lg:block">
-          Demo data. Changes are not saved yet.
+          {showDemo ? "Showing sample data." : "Showing live data."}
         </p>
       </aside>
 
-      <section className="min-w-0 flex-1 px-5 py-8 sm:px-10 sm:py-12">
+      {/* ----------------------------- Content ----------------------------- */}
+      <section className="min-w-0 flex-1 px-5 py-6 sm:px-8">
+        {/* Top ribbon (visible on every tab) */}
+        <div className="mb-8 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2 xl:grid-cols-5">
+          {[
+            ["Bookings today", todays.length],
+            ["Walk-ins today", walkToday.length],
+            ["Barbers signed in", `${signedIn}/${team.length}`],
+            ["Applications to review", pendingApps],
+          ].map(([label, value]) => (
+            <div key={label} className="flex items-center justify-between bg-[#262629] px-4 py-3">
+              <span className="flex items-center gap-2 text-xs text-white/60">
+                <span className="h-1.5 w-1.5 bg-[#fdb515]" />
+                {label}
+              </span>
+              <span className="text-sm font-extrabold text-white">{value}</span>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => setShowDemo((v) => !v)}
+            className={`flex items-center justify-between px-4 py-3 text-left text-xs font-extrabold uppercase tracking-wider transition ${
+              showDemo ? "bg-[#fdb515] text-black" : "bg-[#262629] text-white/60 hover:text-white"
+            }`}
+          >
+            Sample data
+            <span>{showDemo ? "On" : "Off"}</span>
+          </button>
+        </div>
+
+        {/* ============================ FINANCIAL ============================ */}
+        {tab === "financial" && (
+          <div>
+            <Title
+              sub={`${showDemo ? "Sample data" : "Live data"} · bookings confirmed by barbers and walk-ins, paid only`}
+              action={
+                <div className="flex gap-1">
+                  {[7, 30, 90].map((n) => (
+                    <Chip key={n} active={finDays === n} onClick={() => setFinDays(n)}>
+                      {n} days
+                    </Chip>
+                  ))}
+                </div>
+              }
+            >
+              Financial statement
+            </Title>
+
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Tile label="Total sales" value={money(finTotal)} delta={finDelta} note="vs previous period" />
+              <Tile label="Online payments" value={money(finOnline)} note="Paystack bookings" />
+              <Tile
+                label="Walk-in sales"
+                value={money(finWalk)}
+                note={`${finWalkCount} walk-in${finWalkCount === 1 ? "" : "s"}`}
+              />
+              <Tile
+                label="Expenses"
+                value={finExpenses == null ? "Not tracked" : money(finExpenses)}
+                note={finExpenses == null ? "Expense tracking is not connected yet" : "Sample figure"}
+              />
+            </div>
+
+            <div className="mt-6 grid gap-6 xl:grid-cols-3">
+              <Panel
+                title="Sales trend"
+                sub={`${money(finTotal)} in the last ${finDays} days`}
+                badge={`${finDays} days`}
+                className="xl:col-span-2"
+              >
+                <BarChart data={finChart} />
+              </Panel>
+
+              <Panel title="How customers paid" sub="By payment method" badge={`${finDays} days`}>
+                {finMethods.length === 0 ? (
+                  <p className="text-sm text-white/60">No paid sales in this period.</p>
+                ) : (
+                  <HBars rows={finMethods} format={shortMoney} />
+                )}
+              </Panel>
+            </div>
+
+            <div className="mt-6 grid gap-6 xl:grid-cols-3">
+              <Panel title="Top services" sub="By sales" badge={`${finDays} days`}>
+                {finServices.length === 0 ? (
+                  <p className="text-sm text-white/60">No paid sales in this period.</p>
+                ) : (
+                  <HBars rows={finServices} format={shortMoney} />
+                )}
+              </Panel>
+
+              <div className="grid content-start gap-4 xl:col-span-2 sm:grid-cols-3">
+                <Tile label="Sales, last 30 days" value={money(stats.revenue30)} delta={stats.delta} note="vs previous 30" />
+                <Tile label="Sales, all time" value={money(stats.allTimeValue)} />
+                <Tile
+                  label="Average per customer"
+                  value={money(finRows.length ? Math.round(finTotal / finRows.length) : 0)}
+                  note={`${finRows.length} paid`}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ============================ OVERVIEW ============================ */}
         {tab === "overview" && (
           <div>
-            <Title sub={dateLabel(today)}>{greeting()}, here is the shop</Title>
+            <Title sub={`${dateLabel(today)} · ${showDemo ? "Sample data" : "Live data"}`}>
+              {greeting()}, here is the shop
+            </Title>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Stat
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Tile label="Customers" value={stats.customers} note="All time" />
+              <Tile
                 label="Bookings today"
                 value={todays.length}
-                note={`${todays.filter((b) => b.status === "completed").length} done, ${todays.filter((b) => b.status !== "completed").length
-                  } to go`}
+                note={`${todays.filter((b) => b.status === "completed").length} completed`}
               />
-              <Stat
-                label="Revenue, last 30 days"
-                value={money(stats.revenue30)}
-                delta={stats.delta}
-                note="vs previous 30 days"
-              />
-              <Stat
-                label="Waiting for confirmation"
-                value={pending.length}
-                note={pending.length ? "Confirm them in Bookings" : "All caught up"}
-              />
-            </div>
-
-            <div className="mt-4 grid gap-4 sm:grid-cols-3">
-              <Stat label="Average per booking" value={money(stats.avgTicket)} note="last 30 days" />
-              <Stat
-                label="Prepaid and upcoming"
-                value={money(stats.upcomingValue)}
-                note={`${stats.upcomingCount} future bookings`}
-              />
-              <Stat label="Cancellation rate" value={`${stats.cancelRate}%`} note="last 30 days" />
+              <Tile label="Walk-ins today" value={walkToday.length} note={money(sum(walkToday))} />
+              <Tile label="Upcoming bookings" value={stats.upcomingCount} note="Confirmed, after today" />
             </div>
 
             <div className="mt-6 grid gap-6 xl:grid-cols-3">
-              <Panel title="Revenue, last 7 days" sub="Paid bookings by day" className="xl:col-span-2">
-                <div className="mt-2 flex h-52 gap-3">
-                  {stats.week.map((d) => (
-                    <div key={d.key} className="flex flex-1 flex-col items-center gap-2">
-                      <span className="h-4 text-[11px] font-bold text-black/60">{shortMoney(d.total)}</span>
-                      <div className="flex w-full flex-1 items-end">
-                        <div
-                          className={`w-full ${d.isToday ? "bg-[#fdb515]" : "bg-black"}`}
-                          style={{ height: `${Math.max((d.total / stats.weekMax) * 100, d.total ? 6 : 2)}%` }}
-                          title={`${d.label}: ${money(d.total)}`}
-                        />
-                      </div>
-                      <span className={`text-xs font-bold ${d.isToday ? "text-black" : "text-black/50"}`}>
-                        {d.isToday ? "Today" : d.label}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+              <Panel title="Customers, last 7 days" sub="Bookings and walk-ins per day" badge="7 days" className="xl:col-span-2">
+                <BarChart data={countChart} format={(v) => String(Math.round(v))} floor={4} />
               </Panel>
 
               <Panel title="Needs your attention">
-                {pending.length === 0 ? (
-                  <p className="text-sm text-black/60">Nothing waiting. Good work.</p>
+                {pendingApps === 0 ? (
+                  <p className="text-sm text-white/60">Nothing waiting. Good work.</p>
                 ) : (
                   <ul className="space-y-3">
-                    {pending.slice(0, 4).map((b) => (
-                      <li key={b.id} className="flex items-center justify-between gap-3 border-b border-black/10 pb-3">
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-extrabold text-black">{b.name}</span>
-                          <span className="text-xs text-black/50">
-                            {b.service} · {dateLabel(b.date)}, {timeLabel(b.time)}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          className={smallBtn}
-                          onClick={() => setStatus(b.id, "confirmed", "Booking confirmed.")}
-                        >
-                          Confirm
-                        </button>
-                      </li>
-                    ))}
+                    <li className="flex items-center justify-between gap-3">
+                      <span className="text-sm font-extrabold text-white">
+                        {pendingApps} barber application{pendingApps > 1 ? "s" : ""}
+                      </span>
+                      <button type="button" className={smallBtn} onClick={() => setTab("applications")}>
+                        Review
+                      </button>
+                    </li>
                   </ul>
                 )}
               </Panel>
             </div>
 
             <div className="mt-6 grid gap-6 xl:grid-cols-3">
-              <Panel title="Today's schedule" className="xl:col-span-2">
+              <Panel title="Today's schedule" sub={`${todays.length} confirmed bookings`} badge="Live" className="xl:col-span-2">
                 {todays.length === 0 ? (
-                  <Empty>No bookings today. New bookings appear here as customers pay.</Empty>
+                  <Empty>No confirmed bookings today. They appear here the moment a barber confirms.</Empty>
                 ) : (
-                  <ul className="space-y-3">
+                  <ul className="divide-y divide-white/10">
                     {todays.map((b) => (
-                      <li key={b.id} className="flex items-stretch border border-black/10">
-                        <span className="flex w-24 shrink-0 items-center justify-center bg-black text-sm font-extrabold text-[#fdb515]">
-                          {timeLabel(b.time)}
-                        </span>
-                        <span className="flex flex-1 flex-wrap items-center justify-between gap-3 p-4">
-                          <span>
-                            <span className="block font-extrabold text-black">{b.name}</span>
-                            <span className="text-sm text-black/60">
-                              {b.service} · with {barberName(b.barber)}
-                              {b.home && " · home visit"}
-                            </span>
-                          </span>
-                          <span className="flex items-center gap-3">
-                            <Badge status={b.status} />
-                            {b.status === "pending" && (
-                              <button type="button" className={smallBtn} onClick={() => setStatus(b.id, "confirmed", "Booking confirmed.")}>
-                                Confirm
-                              </button>
-                            )}
-                            {b.status === "confirmed" && (
-                              <button type="button" className={smallBtn} onClick={() => setStatus(b.id, "completed", "Marked as completed.")}>
-                                Complete
-                              </button>
-                            )}
+                      <li key={b.id} className="flex items-center gap-4 py-3">
+                        <span className="w-20 shrink-0 text-sm font-extrabold text-[#fdb515]">{timeLabel(b.time)}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-extrabold text-white">{b.name}</span>
+                          <span className="block truncate text-xs text-white/50">
+                            {b.service}
+                            {b.barberFull && ` · ${firstName(b.barberFull)}`}
                           </span>
                         </span>
+                        <Badge status={b.status} />
                       </li>
                     ))}
                   </ul>
                 )}
               </Panel>
 
-              <div className="space-y-6">
-                <Panel title="Top services" sub="By bookings, last 30 days">
-                  <ul className="space-y-4">
-                    {stats.topServices.map((s) => (
-                      <li key={s.name}>
-                        <div className="mb-1 flex justify-between text-sm">
-                          <span className="font-bold text-black">{s.name}</span>
-                          <span className="text-black/60">
-                            {s.count} · {shortMoney(s.revenue)}
-                          </span>
-                        </div>
-                        <Bar pct={(s.count / stats.topServices[0].count) * 100} />
+              <Panel title="Coming up" sub="Next confirmed bookings">
+                {upcoming.length === 0 ? (
+                  <p className="text-sm text-white/60">No upcoming bookings yet.</p>
+                ) : (
+                  <ul className="divide-y divide-white/10">
+                    {upcoming.map((b) => (
+                      <li key={b.id} className="py-3">
+                        <p className="truncate text-sm font-extrabold text-white">{b.name}</p>
+                        <p className="text-xs text-white/50">
+                          {b.service} · {dateLabel(b.date)}, {timeLabel(b.time)}
+                        </p>
                       </li>
                     ))}
                   </ul>
-                </Panel>
-
-                <Panel title="How customers pay" sub="Share of bookings, last 30 days">
-                  <ul className="space-y-4">
-                    {stats.methods.map((m) => (
-                      <li key={m.name}>
-                        <div className="mb-1 flex justify-between text-sm">
-                          <span className="font-bold text-black">{m.name}</span>
-                          <span className="text-black/60">{Math.round((m.count / stats.last30.length) * 100)}%</span>
-                        </div>
-                        <Bar pct={(m.count / stats.last30.length) * 100} />
-                      </li>
-                    ))}
-                  </ul>
-                </Panel>
-              </div>
+                )}
+              </Panel>
             </div>
+
+            <Panel title="Barber performance" sub="Customers served and jobs completed" className="mt-6">
+              {stats.barbers.length === 0 ? (
+                <p className="text-sm text-white/60">
+                  No barbers yet. Approve an application and the barber appears here.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[420px] text-left text-sm">
+                    <thead className={theadClass}>
+                      <tr>
+                        <th className={thClass}>Barber</th>
+                        <th className={thClass}>Customers</th>
+                        <th className={thClass}>Completed</th>
+                      </tr>
+                    </thead>
+                    <tbody className={tbodyClass}>
+                      {stats.barbers.map((b) => (
+                        <tr key={b.name} className="hover:bg-white/5">
+                          <td className="px-4 py-3 font-extrabold text-white">{b.name}</td>
+                          <td className="px-4 py-3 text-white/70">{b.customers}</td>
+                          <td className="px-4 py-3 text-white/70">{b.done}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Panel>
           </div>
         )}
 
@@ -902,12 +1411,8 @@ const AdminPage = () => {
         {tab === "bookings" && (
           <div>
             <Title
-              sub="Search, filter and manage every booking."
-              action={
-                <button type="button" onClick={exportBookings} className={`${smallBtn} inline-flex items-center gap-2 px-4 py-2.5`}>
-                  <Download className="h-4 w-4" aria-hidden /> Export CSV
-                </button>
-              }
+              sub="Only bookings a barber has confirmed show here. Nothing for you to approve."
+              action={exportButton(exportBookings)}
             >
               Bookings
             </Title>
@@ -956,38 +1461,38 @@ const AdminPage = () => {
               <Empty>No bookings match these filters.</Empty>
             ) : (
               <>
-                <div className="hidden overflow-x-auto border border-black/10 bg-white md:block">
+                <div className={tableWrap}>
                   <table className="w-full min-w-[820px] text-left text-sm">
-                    <thead className="bg-black text-white">
+                    <thead className={theadClass}>
                       <tr>
-                        <th className="px-4 py-3 font-bold">Customer</th>
-                        <th className="px-4 py-3 font-bold">Service</th>
-                        <th className="px-4 py-3 font-bold">When</th>
-                        <th className="px-4 py-3 font-bold">Barber</th>
-                        <th className="px-4 py-3 font-bold">Paid</th>
-                        <th className="px-4 py-3 font-bold">Status</th>
-                        <th className="px-4 py-3 font-bold">Actions</th>
+                        <th className={thClass}>Customer</th>
+                        <th className={thClass}>Service</th>
+                        <th className={thClass}>When</th>
+                        <th className={thClass}>Barber</th>
+                        <th className={thClass}>Amount</th>
+                        <th className={thClass}>Status</th>
+                        <th className={thClass}>Contact</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-black/10">
+                    <tbody className={tbodyClass}>
                       {visibleBookings.slice(0, limit).map((b) => (
-                        <tr key={b.id} className="align-middle">
+                        <tr key={b.id} className="align-middle hover:bg-white/5">
                           <td className="px-4 py-3">
-                            <p className="font-extrabold text-black">{b.name}</p>
-                            <p className="text-xs text-black/50">
+                            <p className="font-extrabold text-white">{b.name}</p>
+                            <p className="text-xs text-white/50">
                               {b.ref} · {b.phone}
                             </p>
                           </td>
-                          <td className="px-4 py-3 text-black/70">
-                            {b.service}
-                            {b.home && <span className="block text-xs font-bold text-[#8a5f00]">Home visit</span>}
-                          </td>
-                          <td className="px-4 py-3 text-black/70">
+                          <td className="px-4 py-3 text-white/70">{b.service}</td>
+                          <td className="px-4 py-3 text-white/70">
                             {dateLabel(b.date)}
-                            <span className="block text-xs">{timeLabel(b.time)}</span>
+                            <span className="block text-xs text-white/50">{timeLabel(b.time)}</span>
                           </td>
-                          <td className="px-4 py-3 text-black/70">{barberName(b.barber)}</td>
-                          <td className="px-4 py-3 font-extrabold text-black">{money(b.amount)}</td>
+                          <td className="px-4 py-3 text-white/70">{firstName(b.barberFull)}</td>
+                          <td className="px-4 py-3 font-extrabold text-white">
+                            {money(b.amount)}
+                            {!b.paid && <span className="block text-xs font-bold text-amber-300">Unpaid</span>}
+                          </td>
                           <td className="px-4 py-3">
                             <Badge status={b.status} />
                           </td>
@@ -1000,27 +1505,26 @@ const AdminPage = () => {
 
                 <ul className="space-y-3 md:hidden">
                   {visibleBookings.slice(0, limit).map((b) => (
-                    <li key={b.id} className="space-y-3 border border-black/10 bg-white p-4">
+                    <li key={b.id} className="space-y-3 border border-white/10 bg-[#262629] p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="font-extrabold text-black">{b.name}</p>
-                          <p className="text-xs text-black/50">{b.ref}</p>
+                          <p className="font-extrabold text-white">{b.name}</p>
+                          <p className="text-xs text-white/50">{b.ref}</p>
                         </div>
                         <Badge status={b.status} />
                       </div>
-                      <p className="text-sm text-black/70">
-                        {b.service}
-                        {b.home && " · home visit"} · {dateLabel(b.date)}, {timeLabel(b.time)}
+                      <p className="text-sm text-white/70">
+                        {b.service} · {dateLabel(b.date)}, {timeLabel(b.time)}
                       </p>
-                      <p className="text-sm font-extrabold text-black">
-                        {money(b.amount)} <span className="font-normal text-black/50">· {barberName(b.barber)}</span>
+                      <p className="text-sm font-extrabold text-white">
+                        {money(b.amount)} <span className="font-normal text-white/50">· {firstName(b.barberFull)}</span>
                       </p>
                       {bookingActions(b)}
                     </li>
                   ))}
                 </ul>
 
-                <div className="mt-4 flex items-center justify-between text-sm text-black/60">
+                <div className="mt-4 flex items-center justify-between text-sm text-white/60">
                   <span>
                     Showing {Math.min(limit, visibleBookings.length)} of {visibleBookings.length}
                   </span>
@@ -1035,29 +1539,229 @@ const AdminPage = () => {
           </div>
         )}
 
+        {/* ============================ WALK-INS ============================ */}
+        {tab === "walkins" && (
+          <div>
+            <Title
+              sub="Customers who walked in and paid without booking. They count in your sales."
+              action={exportButton(exportWalkIns)}
+            >
+              Walk-ins
+            </Title>
+
+            <div className="mb-6 grid gap-4 sm:grid-cols-3">
+              <Tile label="Walk-ins today" value={walkToday.length} note={money(sum(walkToday))} />
+              <Tile
+                label="Cash today"
+                value={money(sum(walkToday.filter((b) => b.method === "cash")))}
+                note="Money in the drawer"
+              />
+              <Tile
+                label="Transfer and POS today"
+                value={money(sum(walkToday.filter((b) => b.method !== "cash")))}
+                note="Should be in the account"
+              />
+            </div>
+
+            <div className="grid gap-6 xl:grid-cols-5">
+              <Panel title="Record a walk-in" sub="Fill this the moment they pay" className="xl:col-span-2">
+                <div className="space-y-4">
+                  <div>
+                    <label htmlFor="walk-service" className={labelClass}>
+                      Service
+                    </label>
+                    <select
+                      id="walk-service"
+                      value={walkForm.service}
+                      onChange={(e) => chooseWalkService(e.target.value)}
+                      className={inputClass}
+                    >
+                      <option value="">Choose a service</option>
+                      {svcOptions.map((s) => (
+                        <option key={s.name} value={s.name}>
+                          {s.name} · {money(s.price)}
+                        </option>
+                      ))}
+                      <option value="__other">Other (type it in)</option>
+                    </select>
+                    {walkForm.service === "__other" && (
+                      <input
+                        value={walkForm.custom}
+                        onChange={(e) => setWalkForm((f) => ({ ...f, custom: e.target.value }))}
+                        placeholder="What did they do?"
+                        aria-label="Custom service name"
+                        className={`${inputClass} mt-2`}
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <label htmlFor="walk-amount" className={labelClass}>
+                      Amount paid (₦)
+                    </label>
+                    <input
+                      id="walk-amount"
+                      type="number"
+                      min="0"
+                      value={walkForm.amount}
+                      onChange={(e) => setWalkForm((f) => ({ ...f, amount: e.target.value }))}
+                      placeholder="0"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <p className={labelClass}>How did they pay?</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {METHODS.map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setWalkForm((f) => ({ ...f, method: m }))}
+                          className={`border px-3 py-3 text-xs font-extrabold uppercase tracking-wider transition ${
+                            walkForm.method === m
+                              ? "border-[#fdb515] bg-[#fdb515] text-black"
+                              : "border-white/15 text-white/75 hover:border-white/50"
+                          }`}
+                        >
+                          {METHOD_LABEL[m]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="walk-barber" className={labelClass}>
+                      Barber (optional)
+                    </label>
+                    <select
+                      id="walk-barber"
+                      value={walkForm.barber}
+                      onChange={(e) => setWalkForm((f) => ({ ...f, barber: e.target.value }))}
+                      className={inputClass}
+                    >
+                      <option value="">Not recorded</option>
+                      {team.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="walk-name" className={labelClass}>
+                        Name (optional)
+                      </label>
+                      <input
+                        id="walk-name"
+                        value={walkForm.name}
+                        onChange={(e) => setWalkForm((f) => ({ ...f, name: e.target.value }))}
+                        placeholder="Customer name"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="walk-phone" className={labelClass}>
+                        Phone (optional)
+                      </label>
+                      <input
+                        id="walk-phone"
+                        type="tel"
+                        value={walkForm.phone}
+                        onChange={(e) => setWalkForm((f) => ({ ...f, phone: e.target.value }))}
+                        placeholder="080..."
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={addWalkIn}
+                    disabled={!canSaveWalk || savingWalk}
+                    style={slant}
+                    className={`${btnClass} inline-flex items-center gap-2`}
+                  >
+                    <Banknote className="h-4 w-4" aria-hidden />
+                    {savingWalk ? "Saving..." : "Record walk-in"}
+                  </button>
+                </div>
+              </Panel>
+
+              <div className="xl:col-span-3">
+                <div className="mb-4">
+                  <SearchBox value={walkQuery} onChange={setWalkQuery} placeholder="Search name, phone, reference or service" />
+                </div>
+
+                {visibleWalk.length === 0 ? (
+                  <Empty>No walk-ins recorded yet. Record one on the left and it shows here and in your sales.</Empty>
+                ) : (
+                  <ul className="divide-y divide-white/10 border border-white/10 bg-[#262629]">
+                    {visibleWalk.slice(0, 30).map((b) => (
+                      <li key={b.id} className="flex items-center gap-4 px-4 py-3 hover:bg-white/5">
+                        <span className="w-24 shrink-0">
+                          <span className="block text-sm font-extrabold text-[#fdb515]">{timeLabel(b.time)}</span>
+                          <span className="block text-[11px] text-white/50">{dateLabel(b.date)}</span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-extrabold text-white">{b.name}</span>
+                          <span className="block truncate text-xs text-white/50">
+                            {b.service}
+                            {b.barberFull && ` · ${firstName(b.barberFull)}`}
+                          </span>
+                        </span>
+                        <MethodBadge method={b.method} walkIn />
+                        <span className="w-24 shrink-0 text-right text-sm font-extrabold text-white">{money(b.amount)}</span>
+                        {!showDemo && b.rawId != null ? (
+                          <button
+                            type="button"
+                            onClick={() => askDeleteWalkIn(b)}
+                            aria-label={`Remove ${b.ref}`}
+                            className="flex h-8 w-8 shrink-0 items-center justify-center border border-white/15 text-red-300 transition hover:bg-red-600 hover:text-white"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden />
+                          </button>
+                        ) : (
+                          <span className="w-8 shrink-0" />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {visibleWalk.length > 30 && (
+                  <p className="mt-3 text-xs text-white/50">
+                    Showing the latest 30 of {visibleWalk.length}. Export the CSV for the full list.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ============================ PAYMENTS ============================ */}
         {tab === "payments" && (
           <div>
-            <Title
-              sub="Every Paystack payment."
-              action={
-                <button type="button" onClick={exportPayments} className={`${smallBtn} inline-flex items-center gap-2 px-4 py-2.5`}>
-                  <Download className="h-4 w-4" aria-hidden /> Export CSV
-                </button>
-              }
-            >
+            <Title sub="Every Paystack payment and every walk-in payment." action={exportButton(exportPayments)}>
               Payments
             </Title>
-            <div className="mb-6 grid gap-4 sm:grid-cols-2">
-              <Stat label="Received, last 30 days" value={money(stats.revenue30)} delta={stats.delta} note="vs previous 30" />
-              <Stat label="Received, all time" value={money(stats.allTimeValue)} />
+
+            <div className="mb-6 grid gap-4 sm:grid-cols-3">
+              <Tile label="Received, last 30 days" value={money(stats.revenue30)} delta={stats.delta} note="vs previous 30" />
+              <Tile label="Received, all time" value={money(stats.allTimeValue)} />
+              <Tile
+                label="Unpaid bookings"
+                value={data.filter((b) => payState(b) === "unpaid").length}
+                note="Confirmed but not paid yet"
+              />
             </div>
 
             <div className="mb-4 flex flex-wrap gap-3">
-              <SearchBox value={payQuery} onChange={setPayQuery} placeholder="Search name, reference or method" />
+              <SearchBox value={payQuery} onChange={setPayQuery} placeholder="Search name, reference or service" />
             </div>
             <div className="mb-5 flex flex-wrap gap-2">
-              {["all", "paid", "cancelled"].map((f) => (
+              {["all", "paid", "unpaid", "cancelled", "walk-in"].map((f) => (
                 <Chip key={f} active={payFilter === f} onClick={() => setPayFilter(f)}>
                   {f}
                 </Chip>
@@ -1067,34 +1771,34 @@ const AdminPage = () => {
             {visiblePayments.length === 0 ? (
               <Empty>No payments match these filters.</Empty>
             ) : (
-              <div className="overflow-x-auto border border-black/10 bg-white">
+              <div className="overflow-x-auto border border-white/10 bg-[#262629]">
                 <table className="w-full min-w-[720px] text-left text-sm">
-                  <thead className="bg-black text-white">
+                  <thead className={theadClass}>
                     <tr>
-                      <th className="px-4 py-3 font-bold">Reference</th>
-                      <th className="px-4 py-3 font-bold">Customer</th>
-                      <th className="px-4 py-3 font-bold">Date</th>
-                      <th className="px-4 py-3 font-bold">Paid with</th>
-                      <th className="px-4 py-3 font-bold">Amount</th>
-                      <th className="px-4 py-3 font-bold">State</th>
+                      <th className={thClass}>Reference</th>
+                      <th className={thClass}>Customer</th>
+                      <th className={thClass}>Service</th>
+                      <th className={thClass}>Date</th>
+                      <th className={thClass}>Method</th>
+                      <th className={thClass}>Amount</th>
+                      <th className={thClass}>State</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/10">
+                  <tbody className={tbodyClass}>
                     {visiblePayments.slice(0, 25).map((b) => {
                       const state = payState(b);
                       return (
-                        <tr key={b.id}>
-                          <td className="px-4 py-3 font-bold text-black">{b.ref}</td>
-                          <td className="px-4 py-3 text-black/70">{b.name}</td>
-                          <td className="px-4 py-3 text-black/70">{dateLabel(b.date)}</td>
-                          <td className="px-4 py-3 text-black/70">{b.method}</td>
-                          <td className="px-4 py-3 font-extrabold text-black">{money(b.amount)}</td>
+                        <tr key={b.id} className="hover:bg-white/5">
+                          <td className="px-4 py-3 font-bold text-white">{b.ref}</td>
+                          <td className="px-4 py-3 text-white/70">{b.name}</td>
+                          <td className="px-4 py-3 text-white/70">{b.service}</td>
+                          <td className="px-4 py-3 text-white/70">{dateLabel(b.date)}</td>
                           <td className="px-4 py-3">
-                            {state === "cancelled" ? (
-                              <span className="text-xs font-extrabold text-black/50">Cancelled</span>
-                            ) : (
-                              <span className="bg-green-100 px-3 py-1 text-xs font-extrabold text-green-800">Paid</span>
-                            )}
+                            <MethodBadge method={b.method} walkIn={b.walkIn} />
+                          </td>
+                          <td className="px-4 py-3 font-extrabold text-white">{money(b.amount)}</td>
+                          <td className="px-4 py-3">
+                            <span className={`px-3 py-1 text-xs font-extrabold capitalize ${PAY_CLASS[state]}`}>{state}</span>
                           </td>
                         </tr>
                       );
@@ -1104,12 +1808,13 @@ const AdminPage = () => {
               </div>
             )}
             {visiblePayments.length > 25 && (
-              <p className="mt-3 text-xs text-black/50">
+              <p className="mt-3 text-xs text-white/50">
                 Showing the latest 25 of {visiblePayments.length}. Export the CSV for the full list.
               </p>
             )}
           </div>
         )}
+
         {/* ============================== TEAM ============================== */}
         {tab === "team" && (
           <div>
@@ -1130,11 +1835,7 @@ const AdminPage = () => {
             </Title>
 
             {showBarberForm && (
-              <Panel
-                title="Add a barber"
-                sub="They log in with this email and password on the normal login page."
-                className="mb-6"
-              >
+              <Panel title="Add a barber" sub="They log in with this email and password on the normal login page." className="mb-6">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <input
                     value={barberForm.first_name}
@@ -1198,25 +1899,106 @@ const AdminPage = () => {
             ) : (
               <ul className="grid gap-4 lg:grid-cols-2">
                 {team.map((t) => (
-                  <li key={t.id} className="border border-black/10 bg-white p-6">
+                  <li key={t.id} className="border border-white/10 border-l-2 border-l-[#fdb515] bg-[#262629] p-6">
                     <div className="flex items-center gap-4">
-                      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black text-lg font-extrabold text-[#fdb515]">
+                      <span className="flex h-14 w-14 items-center justify-center bg-[#fdb515] text-lg font-extrabold text-black">
                         {initials(t.name)}
                       </span>
                       <div>
-                        <p className="text-lg font-extrabold text-black">{t.name}</p>
-                        <p className="text-xs text-black/50">{t.email}</p>
+                        <p className="text-lg font-extrabold text-white">{t.name}</p>
+                        <p className="text-xs text-white/50">{t.email}</p>
                         <p className="mt-1 flex items-center gap-2 text-xs font-bold">
-                          <span
-                            className={`h-2.5 w-2.5 rounded-full ${t.clocked_in ? "bg-green-500" : "bg-black/30"}`}
-                          />
-                          <span className={t.clocked_in ? "text-green-700" : "text-black/50"}>
-                            {t.clocked_in
-                              ? `Signed in today at ${timeLabel(t.since)}`
-                              : "Has not signed in today"}
+                          <span className={`h-2.5 w-2.5 rounded-full ${t.clocked_in ? "bg-emerald-400" : "bg-white/25"}`} />
+                          <span className={t.clocked_in ? "text-emerald-300" : "text-white/50"}>
+                            {t.clocked_in ? `Signed in today at ${timeLabel(t.since)}` : "Has not signed in today"}
                           </span>
                         </p>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => askDeleteBarber(t)}
+                        aria-label={`Remove ${t.name}`}
+                        className="ml-auto flex h-9 w-9 shrink-0 items-center justify-center border border-white/15 text-red-300 transition hover:bg-red-600 hover:text-white"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {/* =========================== APPLICATIONS =========================== */}
+        {tab === "applications" && (
+          <div>
+            <Title sub="People who applied on the Careers page.">Applications</Title>
+
+            <div className="mb-5 flex flex-wrap gap-2">
+              {["all", ...Object.keys(APP_STATUS)].map((f) => (
+                <Chip key={f} active={appFilter === f} onClick={() => setAppFilter(f)}>
+                  {f === "all" ? "all" : APP_STATUS[f].label} (
+                  {applications.filter((a) => f === "all" || a.status === f).length})
+                </Chip>
+              ))}
+            </div>
+
+            {visibleApps.length === 0 ? (
+              <Empty>No applications here yet. They appear when someone applies on the Careers page.</Empty>
+            ) : (
+              <ul className="space-y-4">
+                {visibleApps.map((a) => (
+                  <li key={a.id} className="border border-white/10 border-l-4 border-l-[#fdb515] bg-[#262629] p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="flex items-center gap-4">
+                        <span className="flex h-12 w-12 items-center justify-center bg-[#fdb515] text-sm font-extrabold text-black">
+                          {initials(a.full_name)}
+                        </span>
+                        <div>
+                          <p className="text-lg font-extrabold text-white">{a.full_name}</p>
+                          <p className="text-xs text-white/50">Applied {appDate(a.created_at)}</p>
+                        </div>
+                      </div>
+                      <span className={`inline-block px-3 py-1 text-xs font-extrabold ${APP_STATUS[a.status].cls}`}>
+                        {APP_STATUS[a.status].label}
+                      </span>
+                    </div>
+
+                    <dl className="mt-4 grid gap-4 border-t border-white/10 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                      <Field label="Experience">{a.years_of_experience}</Field>
+                      <Field label="Specialty">
+                        {a.specialties.map((s) => SPECIALTY_LABEL[s] || s).join(", ")}
+                      </Field>
+                      <Field label="Phone">{a.phone}</Field>
+                      <Field label="Social">{a.social_media}</Field>
+                    </dl>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        {a.photos.slice(0, 4).map((p) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img key={p.id} src={p.image} alt="Work sample" className="h-12 w-12 border border-white/15 object-cover" />
+                        ))}
+                        {a.photos.length > 4 && (
+                          <span className="text-xs font-bold text-white/50">+{a.photos.length - 4} more</span>
+                        )}
+                        {a.video && (
+                          <span className="ml-2 border border-white/20 px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white/60">
+                            Video
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className={smallBtn}
+                        onClick={() => {
+                          setOpenApp(a);
+                          setAppNote(a.admin_note || "");
+                        }}
+                      >
+                        Review application
+                      </button>
                     </div>
                   </li>
                 ))}
@@ -1228,11 +2010,11 @@ const AdminPage = () => {
         {/* ============================= STYLES ============================= */}
         {tab === "styles" && (
           <div>
-            <Title sub="Photos you add here show on the gallery page.">Styles</Title>
+            <Title sub="Sample list for now. It is not connected to the gallery yet.">Styles</Title>
 
-            <div className="grid gap-5 border border-black/10 bg-white p-5 sm:grid-cols-2 sm:p-8">
+            <div className="grid gap-5 border border-white/10 bg-[#262629] p-5 sm:grid-cols-2 sm:p-8">
               <div>
-                <label htmlFor="style-title" className="mb-2 block text-sm font-bold text-black">
+                <label htmlFor="style-title" className={labelClass}>
                   Style name
                 </label>
                 <input
@@ -1245,7 +2027,7 @@ const AdminPage = () => {
                 />
               </div>
               <div>
-                <label htmlFor="style-category" className="mb-2 block text-sm font-bold text-black">
+                <label htmlFor="style-category" className={labelClass}>
                   Category
                 </label>
                 <select
@@ -1260,7 +2042,7 @@ const AdminPage = () => {
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="style-image" className="mb-2 block text-sm font-bold text-black">
+                <label htmlFor="style-image" className={labelClass}>
                   Photo
                 </label>
                 <input
@@ -1268,7 +2050,7 @@ const AdminPage = () => {
                   type="file"
                   accept="image/*"
                   onChange={pickImage}
-                  className="block w-full text-sm text-black file:mr-4 file:border-0 file:bg-black file:px-5 file:py-3 file:text-xs file:font-extrabold file:text-[#fdb515]"
+                  className="block w-full text-sm text-white/70 file:mr-4 file:border-0 file:bg-[#fdb515] file:px-5 file:py-3 file:text-xs file:font-extrabold file:text-black"
                 />
                 {draft.image && (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -1283,7 +2065,7 @@ const AdminPage = () => {
                   style={slant}
                   className={btnClass}
                 >
-                  Publish style
+                  Add style
                 </button>
               </div>
             </div>
@@ -1301,8 +2083,8 @@ const AdminPage = () => {
             ) : (
               <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {visibleStyles.map((s) => (
-                  <li key={s.id} className="border border-black/10 bg-white">
-                    <div className="relative aspect-[4/3] bg-black">
+                  <li key={s.id} className="border border-white/10 bg-[#262629]">
+                    <div className="relative aspect-[4/3] bg-[#131315]">
                       {s.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={s.image} alt={s.title} className="h-full w-full object-cover" />
@@ -1322,8 +2104,8 @@ const AdminPage = () => {
                     </div>
                     <div className="flex items-center justify-between gap-3 p-4">
                       <span>
-                        <span className="block font-extrabold text-black">{s.title}</span>
-                        <span className="text-xs text-black/50">{s.category}</span>
+                        <span className="block font-extrabold text-white">{s.title}</span>
+                        <span className="text-xs text-white/50">{s.category}</span>
                       </span>
                       <span className="flex gap-2">
                         <button
@@ -1338,7 +2120,7 @@ const AdminPage = () => {
                           type="button"
                           onClick={() => askDeleteStyle(s)}
                           aria-label={`Delete ${s.title}`}
-                          className="flex h-10 w-10 items-center justify-center border border-black/15 text-red-600 transition hover:bg-red-600 hover:text-white"
+                          className="flex h-10 w-10 items-center justify-center border border-white/15 text-red-300 transition hover:bg-red-600 hover:text-white"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden />
                         </button>
@@ -1357,13 +2139,7 @@ const AdminPage = () => {
             <Title
               sub="Prices and durations. Changes show on the booking page straight away."
               action={
-                <button
-                  type="button"
-                  onClick={saveServices}
-                  disabled={!servicesDirty}
-                  style={slant}
-                  className={btnClass}
-                >
+                <button type="button" onClick={saveServices} disabled={!servicesDirty} style={slant} className={btnClass}>
                   {servicesDirty ? "Save changes" : "Saved"}
                 </button>
               }
@@ -1375,25 +2151,26 @@ const AdminPage = () => {
               {services.map((s) => (
                 <li
                   key={s.id}
-                  className={`flex flex-wrap items-center justify-between gap-4 border border-black/10 bg-white p-5 ${s.active ? "" : "opacity-60"
-                    }`}
+                  className={`flex flex-wrap items-center justify-between gap-4 border border-white/10 bg-[#262629] p-5 ${
+                    s.active ? "" : "opacity-60"
+                  }`}
                 >
                   <div className="flex min-w-[180px] items-center gap-4">
                     {s.image ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={s.image} alt={s.name} className="h-16 w-16 shrink-0 object-cover" />
                     ) : (
-                      <span className="flex h-16 w-16 shrink-0 items-center justify-center bg-black text-[#fdb515]">
+                      <span className="flex h-16 w-16 shrink-0 items-center justify-center bg-[#131315] text-[#fdb515]">
                         <Scissors className="h-6 w-6" aria-hidden />
                       </span>
                     )}
                     <div>
-                      <p className="font-extrabold text-black">{s.name}</p>
-                      <p className="text-xs text-black/50">{s.active ? "Customers can book this" : "Hidden from booking"}</p>
+                      <p className="font-extrabold text-white">{s.name}</p>
+                      <p className="text-xs text-white/50">{s.active ? "Customers can book this" : "Hidden from booking"}</p>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-end gap-4">
-                    <label className="text-xs font-bold text-black/60">
+                    <label className="text-xs font-bold text-white/60">
                       Price (₦)
                       <input
                         type="number"
@@ -1403,7 +2180,7 @@ const AdminPage = () => {
                         className={`${inputClass} mt-1 w-32`}
                       />
                     </label>
-                    <label className="text-xs font-bold text-black/60">
+                    <label className="text-xs font-bold text-white/60">
                       Minutes
                       <input
                         type="number"
@@ -1414,7 +2191,7 @@ const AdminPage = () => {
                         className={`${inputClass} mt-1 w-24`}
                       />
                     </label>
-                    <button type="button" onClick={() => toggleService(s.id)} className={`${s.active ? smallBtn : dangerBtn} h-[46px]`}>
+                    <button type="button" onClick={() => toggleService(s.id)} className={`${s.active ? ghostBtn : dangerBtn} h-[46px]`}>
                       {s.active ? "Active" : "Off"}
                     </button>
                   </div>
@@ -1423,7 +2200,13 @@ const AdminPage = () => {
             </ul>
 
             <Panel title="Add a service" className="mt-8">
-              <input key={newSvc.image ? "has-image" : "no-image"} type="file" accept="image/*" onChange={(e) => setNewSvc((v) => ({ ...v, image: e.target.files?.[0] || null }))} className="mb-4 block w-full text-sm text-black file:mr-4 file:border-0 file:bg-black file:px-5 file:py-3 file:text-xs file:font-extrabold file:text-[#fdb515]" />
+              <input
+                key={newSvc.image ? "has-image" : "no-image"}
+                type="file"
+                accept="image/*"
+                onChange={(e) => setNewSvc((v) => ({ ...v, image: e.target.files?.[0] || null }))}
+                className="mb-4 block w-full text-sm text-white/70 file:mr-4 file:border-0 file:bg-[#fdb515] file:px-5 file:py-3 file:text-xs file:font-extrabold file:text-black"
+              />
               <div className="grid gap-4 sm:grid-cols-4">
                 <input
                   value={newSvc.name}
@@ -1455,9 +2238,8 @@ const AdminPage = () => {
               <button
                 type="button"
                 onClick={addService}
-
                 disabled={!newSvc.name.trim() || !Number(newSvc.price)}
-                className={`${smallBtn} mt-4 inline-flex items-center gap-2 px-4 py-2.5 disabled:opacity-40`}
+                className={`${smallBtn} mt-4 inline-flex items-center gap-2 px-4 py-2.5`}
               >
                 <Plus className="h-4 w-4" aria-hidden /> Add service
               </button>
@@ -1466,25 +2248,232 @@ const AdminPage = () => {
         )}
       </section>
 
-      {/* Confirm dialog */}
+      {/* ------------------------ Application review ------------------------ */}
+      {openApp && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Review ${openApp.full_name}`}
+          onClick={() => setOpenApp(null)}
+        >
+          <div
+            className="flex max-h-[92vh] w-full max-w-4xl flex-col border border-white/15 border-t-4 border-t-[#fdb515] bg-[#222225] text-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between gap-4 border-b border-white/10 bg-[#131315] px-6 py-5">
+              <div className="flex items-center gap-5">
+                <span className="flex h-16 w-16 shrink-0 items-center justify-center bg-[#fdb515] text-xl font-extrabold text-black">
+                  {initials(openApp.full_name)}
+                </span>
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.25em] text-[#fdb515]">
+                    Barber application
+                  </p>
+                  <h3 className="mt-0.5 text-3xl font-bold italic text-white" style={serif}>
+                    {openApp.full_name}
+                  </h3>
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <span className={`inline-block px-3 py-1 text-xs font-extrabold ${APP_STATUS[openApp.status].cls}`}>
+                      {APP_STATUS[openApp.status].label}
+                    </span>
+                    <span className="text-xs text-white/50">Applied {appDate(openApp.created_at)}</span>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpenApp(null)}
+                aria-label="Close"
+                className="flex h-10 w-10 shrink-0 items-center justify-center border border-white/20 text-white transition hover:bg-white hover:text-black"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="grid flex-1 gap-0 overflow-y-auto lg:grid-cols-5">
+              {/* Left: facts */}
+              <div className="space-y-6 border-b border-white/10 p-6 lg:col-span-2 lg:border-b-0 lg:border-r">
+                <div>
+                  <SectionLabel>Details</SectionLabel>
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-5">
+                    <Field label="Experience">{openApp.years_of_experience}</Field>
+                    <Field label="Phone">{openApp.phone}</Field>
+                    <div className="col-span-2">
+                      <Field label="Social media">{openApp.social_media}</Field>
+                    </div>
+                  </dl>
+                </div>
+
+                <div>
+                  <SectionLabel>Specialty</SectionLabel>
+                  <div className="flex flex-wrap gap-2">
+                    {openApp.specialties.map((s) => (
+                      <span key={s} className="bg-[#fdb515] px-3 py-1.5 text-xs font-extrabold text-black">
+                        {SPECIALTY_LABEL[s] || s}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <SectionLabel>Contact</SectionLabel>
+                  <div className="grid grid-cols-2 gap-2">
+                    <a
+                      href={whatsapp(openApp.phone)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center justify-center gap-2 bg-[#25d366] px-4 py-3 text-xs font-extrabold text-black transition hover:opacity-90"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp
+                    </a>
+                    <a
+                      href={`tel:${openApp.phone}`}
+                      className="inline-flex items-center justify-center gap-2 border border-white/25 px-4 py-3 text-xs font-extrabold text-white transition hover:bg-white hover:text-black"
+                    >
+                      <Phone className="h-4 w-4" aria-hidden /> Call
+                    </a>
+                  </div>
+                </div>
+
+                {openApp.status !== "approved" && (
+                  <div>
+                    <SectionLabel>Barber login (to approve)</SectionLabel>
+                    <p className="mb-3 text-xs text-white/50">
+                      Approving moves {openApp.full_name} to Barbers. Set the email and password they will log in with.
+                    </p>
+                    <div className="space-y-2">
+                      <input
+                        type="email"
+                        value={approveForm.email}
+                        onChange={(e) => setApproveForm((f) => ({ ...f, email: e.target.value }))}
+                        placeholder="Email"
+                        aria-label="Barber email"
+                        className={inputClass}
+                      />
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        value={approveForm.password}
+                        onChange={(e) => setApproveForm((f) => ({ ...f, password: e.target.value }))}
+                        placeholder="Password (at least 8 characters)"
+                        aria-label="Barber password"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="app-note" className="mb-3 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/60">
+                    <span className="h-3 w-1 bg-[#fdb515]" />
+                    Your private note
+                  </label>
+                  <textarea
+                    id="app-note"
+                    rows={4}
+                    value={appNote}
+                    onChange={(e) => setAppNote(e.target.value)}
+                    placeholder="Only you can see this"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              {/* Right: the work */}
+              <div className="space-y-6 p-6 lg:col-span-3">
+                <div>
+                  <SectionLabel>Previous work ({openApp.photos.length})</SectionLabel>
+                  {openApp.photos.length === 0 ? (
+                    <p className="border border-dashed border-white/20 p-4 text-sm text-white/50">No photos uploaded.</p>
+                  ) : (
+                    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {openApp.photos.map((p) => (
+                        <li key={p.id} className="group relative aspect-square overflow-hidden border border-white/10 bg-[#131315]">
+                          <a href={p.image} target="_blank" rel="noreferrer" aria-label="Open photo full size">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={p.image}
+                              alt="Work sample"
+                              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                            />
+                            <span className="absolute inset-x-0 bottom-0 bg-black/70 py-1 text-center text-[10px] font-extrabold uppercase tracking-wider text-[#fdb515] opacity-0 transition group-hover:opacity-100">
+                              Open full size
+                            </span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {openApp.video && (
+                  <div>
+                    <SectionLabel>Video</SectionLabel>
+                    <video src={openApp.video} controls className="max-h-80 w-full border border-white/10 bg-black object-contain" />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Decision bar */}
+            <div className="grid gap-2 border-t border-white/10 bg-[#131315] px-6 py-4 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => reviewApplication(openApp.id, "rejected")}
+                className="border border-red-500/50 bg-red-500/10 px-4 py-3 text-xs font-extrabold uppercase tracking-wider text-red-300 transition hover:bg-red-600 hover:text-white"
+              >
+                Reject
+              </button>
+              <button
+                type="button"
+                onClick={() => reviewApplication(openApp.id, "more_info")}
+                className="border border-white/25 px-4 py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-white hover:text-black"
+              >
+                Request more info
+              </button>
+              <button
+                type="button"
+                onClick={() => reviewApplication(openApp.id, "approved")}
+                disabled={
+                  approving ||
+                  openApp.status === "approved" ||
+                  !approveForm.email.includes("@") ||
+                  approveForm.password.length < 8
+                }
+                className="bg-[#fdb515] px-4 py-3 text-xs font-extrabold uppercase tracking-wider text-black transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Approve
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* --------------------------- Confirm dialog --------------------------- */}
       {confirm && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-title"
           onClick={() => setConfirm(null)}
         >
-          <div className="w-full max-w-md border-t-4 border-[#fdb515] bg-white p-6" onClick={(e) => e.stopPropagation()}>
-            <h3 id="confirm-title" className="text-2xl font-bold italic text-black" style={serif}>
+          <div
+            className="w-full max-w-md border border-white/15 border-t-4 border-t-[#fdb515] bg-[#222225] p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="confirm-title" className="text-2xl font-bold italic text-white" style={serif}>
               {confirm.title}
             </h3>
-            <p className="mt-2 text-sm text-black/70">{confirm.body}</p>
+            <p className="mt-2 text-sm text-white/70">{confirm.body}</p>
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setConfirm(null)}
-                className="border border-black/20 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-black hover:bg-black/5"
+                className="border border-white/25 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-white hover:text-black"
               >
                 Keep it
               </button>
@@ -1503,11 +2492,11 @@ const AdminPage = () => {
         </div>
       )}
 
-      {/* Toast */}
+      {/* -------------------------------- Toast -------------------------------- */}
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-[60] flex max-w-sm items-center gap-3 border-l-4 border-[#fdb515] bg-black px-5 py-3 text-sm font-bold text-white shadow-lg"
+          className="fixed bottom-5 right-5 z-[70] flex max-w-sm items-center gap-3 border border-white/15 border-l-4 border-l-[#fdb515] bg-[#131315] px-5 py-3 text-sm font-bold text-white shadow-lg"
         >
           <Check className="h-4 w-4 shrink-0 text-[#fdb515]" aria-hidden />
           {toast}
