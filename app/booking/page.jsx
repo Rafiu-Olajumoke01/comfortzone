@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AOS from "aos";
 import "aos/dist/aos.css";
@@ -21,10 +22,8 @@ const OPEN_HOURS = { default: [8, 18] };
 const MAX_MONTHS_AHEAD = 3;
 const MINUTE_STEP = 5;
 const MIN_NOTICE_MINUTES = 30;
-const HOLD_MINUTES = 10;
-const CANCEL_HOURS = 3;
 
-const STEPS = ["Service", "Date & time", "Your details", "Pay"];
+const STEPS = ["Service", "Date & time", "Your details", "Confirm"];
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_NAMES = [
@@ -60,8 +59,6 @@ const minutesLabel = (total) => {
 const prettyDate = (day) =>
   `${DAY_NAMES[day.dow]}, ${day.dayNum} ${MONTH_NAMES[day.month].slice(0, 3)} ${day.year}`;
 
-const barberName = (b) => `${b.first_name} ${b.last_name}`.trim() || `Barber ${b.id}`;
-
 const isHome = (name) => /home/i.test(name);
 
 const toService = (s) => ({
@@ -73,27 +70,12 @@ const toService = (s) => ({
   from: isHome(s.name),
 });
 
-const createBooking = async ({ barber, service, date, time, notes }) => {
-  const booking = await api("/api/bookings/", {
+const createBooking = ({ barber, service, date, time, notes }) =>
+  api("/api/bookings/", {
     method: "POST",
     auth: true,
     body: { barber, service, date, start_time: `${time}:00`, notes },
   });
-  try {
-    const pay = await api("/api/payments/initialize/", {
-      method: "POST",
-      auth: true,
-      body: { booking: booking.id },
-    });
-    return { reference: pay.reference, authorizationUrl: pay.authorization_url };
-  } catch (err) {
-    await api(`/api/bookings/${booking.id}/cancel/`, {
-      method: "POST",
-      auth: true,
-    }).catch(() => null);
-    throw err;
-  }
-};
 
 const BookingPage = () => {
   const router = useRouter();
@@ -116,11 +98,15 @@ const BookingPage = () => {
     notes: "",
   });
   const [showNote, setShowNote] = useState(false);
-  const [paying, setPaying] = useState(false);
-  const [payError, setPayError] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const [done, setDone] = useState(false);
   const [services, setServices] = useState([]);
-  const [barbers, setBarbers] = useState([]);
+  const [servicesLoaded, setServicesLoaded] = useState(false);
+  // The shop has one barber seat, so the first barber from the backend is
+  // used automatically and the customer is never asked to choose.
   const [barber, setBarber] = useState(null);
+  const [barbersLoaded, setBarbersLoaded] = useState(false);
 
   useEffect(() => {
     AOS.init({ duration: 900, easing: "ease-out-cubic", once: true });
@@ -144,13 +130,12 @@ const BookingPage = () => {
     }
     api("/api/services/")
       .then((list) => setServices(list.map(toService)))
-      .catch(() => setServices([]));
+      .catch(() => setServices([]))
+      .finally(() => setServicesLoaded(true));
     api("/api/barbers/")
-      .then((list) => {
-        setBarbers(list);
-        if (list.length === 1) setBarber(list[0]);
-      })
-      .catch(() => setBarbers([]));
+      .then((list) => setBarber(list[0] || null))
+      .catch(() => setBarber(null))
+      .finally(() => setBarbersLoaded(true));
     try {
       const user = JSON.parse(localStorage.getItem("user") || "null");
       if (user) {
@@ -242,28 +227,28 @@ const BookingPage = () => {
     (step === 1 && dateTimeOk) ||
     (step === 2 && detailsOk);
 
-  const pay = async () => {
-    setPaying(true);
-    setPayError("");
+  const submit = async () => {
+    setSending(true);
+    setSendError("");
     try {
       const homeNote = service.home
         ? `Home service: ${details.address.trim()}, ${details.area.trim()}. People: ${details.people}.`
         : "";
-      const response = await createBooking({
+      await createBooking({
         barber: barber.id,
         service: service.id,
         date: day.key,
         time: time24,
         notes: [homeNote, details.notes.trim()].filter(Boolean).join(" "),
       });
-      window.location.href = response.authorizationUrl;
+      setDone(true);
     } catch (err) {
       if (err.status === 401) {
         router.push("/login?next=/booking");
         return;
       }
-      setPayError(errorText(err));
-      setPaying(false);
+      setSendError(errorText(err));
+      setSending(false);
     }
   };
 
@@ -276,6 +261,28 @@ const BookingPage = () => {
 
   const labelClass =
     "mb-2 block text-xs font-extrabold uppercase tracking-wider text-black";
+
+  if (done) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center bg-black px-6 text-center text-white">
+        <Check className="mb-6 h-14 w-14 text-[#fdb515]" aria-hidden />
+        <h1 className="text-4xl font-bold italic text-[#fdb515]" style={serif}>
+          Booking sent
+        </h1>
+        <p className="mt-4 max-w-md text-white/70">
+          {service.name} on {prettyDate(day)} at {minutesLabel(timeMinutes)}. The shop has
+          received it and will accept it shortly.
+        </p>
+        <Link
+          href="/"
+          style={slant}
+          className="mt-10 bg-[#fdb515] px-10 py-4 text-sm font-extrabold uppercase tracking-wider text-black transition hover:bg-white"
+        >
+          Back home
+        </Link>
+      </main>
+    );
+  }
 
   return (
     <main>
@@ -309,8 +316,8 @@ const BookingPage = () => {
             data-aos-delay="100"
             className="mx-auto mt-4 max-w-xl text-base text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] sm:text-lg"
           >
-            Pick a service, choose the date and time you want, and pay online.
-            You will get a confirmation by email.
+            Pick a service, choose the date and time you want, and send your booking
+            straight to the shop.
           </p>
         </div>
       </section>
@@ -353,8 +360,14 @@ const BookingPage = () => {
                     Choose a service
                   </h2>
 
-                  {services.length === 0 && (
+                  {!servicesLoaded && (
                     <p className="mt-6 text-sm text-black/60">Loading services...</p>
+                  )}
+
+                  {servicesLoaded && services.length === 0 && (
+                    <p className="mt-6 text-sm font-semibold text-red-600">
+                      We could not load our services. Please refresh and try again.
+                    </p>
                   )}
 
                   <ul className="mt-6 space-y-3">
@@ -387,45 +400,10 @@ const BookingPage = () => {
                     ))}
                   </ul>
 
-                  {services.length > 0 && barbers.length === 0 && (
-  <p className="mt-6 text-sm font-semibold text-red-600">
-    No barber is available right now. Please try again later.
-  </p>
-)}
-
-{barbers.length > 1 && (
-                    <div className="mt-10">
-                      <h2
-                        className="text-2xl font-bold italic text-black sm:text-3xl"
-                        style={serif}
-                      >
-                        Choose your barber
-                      </h2>
-                      <ul className="mt-6 grid gap-3 sm:grid-cols-2">
-                        {barbers.map((b) => (
-                          <li key={b.id}>
-                            <button
-                              type="button"
-                              onClick={() => setBarber(b)}
-                              className={`w-full border-2 p-5 text-left transition ${
-                                barber?.id === b.id
-                                  ? "border-[#fdb515] bg-[#fdb515]/10"
-                                  : "border-black/10 hover:border-black/40"
-                              }`}
-                            >
-                              <span className="block text-base font-extrabold uppercase tracking-wide text-black">
-                                {barberName(b)}
-                              </span>
-                              {b.bio && (
-                                <span className="mt-1 block text-sm text-black/60">
-                                  {b.bio}
-                                </span>
-                              )}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                  {servicesLoaded && barbersLoaded && services.length > 0 && !barber && (
+                    <p className="mt-6 text-sm font-semibold text-red-600">
+                      Booking is not available right now. Please try again later.
+                    </p>
                   )}
                 </div>
               )}
@@ -670,9 +648,6 @@ const BookingPage = () => {
                           placeholder="you@email.com"
                           className={inputClass}
                         />
-                        <p className="mt-1 text-[11px] text-black/50">
-                          Your confirmation is sent here.
-                        </p>
                       </div>
                     </div>
 
@@ -762,7 +737,7 @@ const BookingPage = () => {
                     className="text-2xl font-bold italic text-black sm:text-3xl"
                     style={serif}
                   >
-                    Check and pay
+                    Check and confirm
                   </h2>
 
                   <ul className="mt-6 divide-y divide-black/10 border border-black/10 text-sm text-black/80">
@@ -770,12 +745,6 @@ const BookingPage = () => {
                       <span className="font-bold text-black">Service</span>
                       {service.name}
                     </li>
-                    {barber && (
-                      <li className="flex justify-between gap-4 p-4">
-                        <span className="font-bold text-black">Barber</span>
-                        {barberName(barber)}
-                      </li>
-                    )}
                     <li className="flex justify-between gap-4 p-4">
                       <span className="font-bold text-black">When</span>
                       <span className="text-right">
@@ -787,8 +756,8 @@ const BookingPage = () => {
                       {details.name}
                     </li>
                     <li className="flex justify-between gap-4 p-4">
-                      <span className="font-bold text-black">Email</span>
-                      {details.email}
+                      <span className="font-bold text-black">Phone</span>
+                      {details.phone}
                     </li>
                     {service.home && (
                       <li className="flex justify-between gap-4 p-4">
@@ -803,24 +772,21 @@ const BookingPage = () => {
                   <div className="mt-6 flex items-end justify-between gap-4 bg-black p-5 text-white">
                     <div>
                       <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
-                        Pay now
+                        Total (pay at the shop)
                       </p>
                       <p className="text-3xl font-extrabold text-[#fdb515]">
-                        {money(service.price)}
+                        {priceLabel(service)}
                       </p>
                     </div>
                   </div>
 
                   <p className="mt-4 flex items-start gap-2 text-xs text-black/60">
                     <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#c98a00]" aria-hidden />
-                    Secure payment by Paystack. Pay by QR code, bank transfer,
-                    card or USSD. We hold your time for {HOLD_MINUTES} minutes
-                    after you tap Pay. Cancel at least {CANCEL_HOURS} hours
-                    before for a refund.
+                    Your booking goes straight to the shop and the barber will accept it shortly.
                   </p>
 
-                  {payError && (
-                    <p className="mt-4 text-sm font-semibold text-red-600">{payError}</p>
+                  {sendError && (
+                    <p className="mt-4 text-sm font-semibold text-red-600">{sendError}</p>
                   )}
                 </div>
               )}
@@ -829,7 +795,7 @@ const BookingPage = () => {
                 {step > 0 ? (
                   <button
                     type="button"
-                    disabled={paying}
+                    disabled={sending}
                     onClick={() => setStep((s) => s - 1)}
                     className="flex items-center gap-1 border-2 border-black/30 px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-black transition hover:border-black hover:bg-black hover:text-white disabled:opacity-40"
                   >
@@ -854,12 +820,12 @@ const BookingPage = () => {
                 ) : (
                   <button
                     type="button"
-                    disabled={paying}
-                    onClick={pay}
+                    disabled={sending}
+                    onClick={submit}
                     style={slant}
                     className="flex items-center gap-2 bg-[#fdb515] px-10 py-3.5 text-xs font-extrabold uppercase tracking-wider text-black transition hover:bg-black hover:text-[#fdb515] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {paying ? "Please wait..." : `Pay ${money(service.price)}`}
+                    {sending ? "Sending..." : "Confirm booking"}
                   </button>
                 )}
               </div>
