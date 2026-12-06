@@ -23,8 +23,7 @@ const Navbar = () => {
   const [user, setUser] = useState(null);
   const pathname = usePathname();
   const router = useRouter();
-  const solidPages = ["/pay", "/login", "/signup", "/booking", "/internal", "/cz-crew"];
-  const solid = solidPages.some((p) => pathname.startsWith(p));
+  const solid = pathname !== "/";
   const isActive = (href) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
