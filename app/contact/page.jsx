@@ -196,8 +196,8 @@ const ContactPage = () => {
                 Send us a message
               </h2>
               <p className="mt-2 text-sm text-black/60">
-                Fill this in and it opens WhatsApp with your message ready to
-                send.
+                Fill this in and tap the button. WhatsApp opens with your
+                message ready. Press Send there to deliver it to us.
               </p>
 
               <form onSubmit={handleSubmit} className="mt-8 space-y-5">
