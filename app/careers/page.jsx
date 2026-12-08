@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { api, errorText } from "@/app/lib/api";
 import { Check, ImagePlus, X } from "lucide-react";
+import { api, errorText } from "@/app/lib/api";
+import { SHOP } from "@/app/lib/shop";
 
 const HEADER_IMAGE = "/background.jpg";
 
-const MIN_PHOTOS = 3;
-const MAX_PHOTOS = 10;
+const MIN_PHOTOS = 10;
+const MAX_PHOTOS = 15;
 const MAX_PHOTO_MB = 5;
 const MAX_VIDEO_MB = 50;
 
@@ -29,6 +30,15 @@ const SPECIALTIES = [
   { value: "other", label: "Other" },
 ];
 
+const YES_NO = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" },
+];
+
+// Other roles you are hiring for. Each one shows as a card with a WhatsApp apply button.
+// Example: { title: "Receptionist", details: "Front desk, bookings and customer care." }
+const OPPORTUNITIES = [];
+
 const serif = { fontFamily: "'Playfair Display', Georgia, serif" };
 const slant = { clipPath: "polygon(4% 0, 100% 0, 96% 100%, 0 100%)" };
 
@@ -38,12 +48,114 @@ const inputClass =
 const labelClass =
   "mb-2 block text-xs font-extrabold uppercase tracking-wider text-black";
 
+const BackButton = ({ onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="mb-4 text-xs font-extrabold uppercase tracking-wider text-black/60 transition hover:text-black"
+  >
+    &larr; Back
+  </button>
+);
+
+const YesNoSelect = ({ id, label, value, onChange }) => (
+  <div>
+    <label htmlFor={id} className={labelClass}>
+      {label}
+    </label>
+    <select id={id} value={value} onChange={onChange} className={inputClass}>
+      <option value="">Select</option>
+      {YES_NO.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  </div>
+);
+
+const ChooseRole = ({ onPick }) => (
+  <div className="py-6 text-center">
+    <h2 className="text-2xl font-bold italic text-black sm:text-3xl" style={serif}>
+      Are you a stylist?
+    </h2>
+    <p className="mx-auto mt-3 max-w-md text-sm text-black/70">
+      Barbers and hair stylists apply here. Looking for another role? Explore
+      our opportunities.
+    </p>
+    <div className="mt-8 grid gap-4 sm:grid-cols-2">
+      <button
+        type="button"
+        onClick={() => onPick("stylist")}
+        style={slant}
+        className="bg-[#fdb515] px-8 py-4 text-xs font-extrabold uppercase tracking-wider text-black transition hover:bg-black hover:text-[#fdb515]"
+      >
+        Yes, I am a stylist
+      </button>
+      <button
+        type="button"
+        onClick={() => onPick("other")}
+        className="border-2 border-black px-8 py-4 text-xs font-extrabold uppercase tracking-wider text-black transition hover:bg-black hover:text-[#fdb515]"
+      >
+        No, explore opportunities
+      </button>
+    </div>
+  </div>
+);
+
+const Opportunities = ({ onBack }) => (
+  <div>
+    <BackButton onClick={onBack} />
+    <h2 className="text-2xl font-bold italic text-black sm:text-3xl" style={serif}>
+      Explore opportunities
+    </h2>
+
+    {OPPORTUNITIES.length === 0 ? (
+      <p className="mt-4 text-sm text-black/70">
+        There are no other openings right now. Message us on WhatsApp and we
+        will keep you in mind.{" "}
+        <a
+          href={`https://wa.me/${SHOP.whatsapp}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-bold text-[#c98a00] hover:underline"
+        >
+          Chat with us
+        </a>
+      </p>
+    ) : (
+      <ul className="mt-6 space-y-4">
+        {OPPORTUNITIES.map((role) => (
+          <li key={role.title} className="border border-black/10 p-5">
+            <h3 className="text-lg font-bold text-black">{role.title}</h3>
+            <p className="mt-1 text-sm text-black/70">{role.details}</p>
+            <a
+              href={`https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(
+                `Hello Comfort Zone, I am interested in the ${role.title} role.`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-block text-xs font-extrabold uppercase tracking-wider text-[#c98a00] hover:underline"
+            >
+              Apply on WhatsApp
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+);
+
 const CareersPage = () => {
+  const [path, setPath] = useState(null);
   const [form, setForm] = useState({
     full_name: "",
     phone: "",
     years_of_experience: "",
     social_media: "",
+    location: "",
+    currently_working: "",
+    willing_to_relocate: "",
   });
   const [specialties, setSpecialties] = useState([]);
   const [photos, setPhotos] = useState([]);
@@ -117,12 +229,20 @@ const CareersPage = () => {
   };
 
   const phoneOk = form.phone.replace(/\D/g, "").length >= 10;
-  const formOk =
-    form.full_name.trim().length > 1 &&
-    phoneOk &&
-    form.years_of_experience !== "" &&
-    specialties.length > 0 &&
-    photos.length >= MIN_PHOTOS;
+  const photosLeft = MIN_PHOTOS - photos.length;
+
+  const missing = [];
+  if (form.full_name.trim().length < 2) missing.push("your full name");
+  if (!phoneOk) missing.push("a valid phone number");
+  if (form.years_of_experience === "") missing.push("years of experience");
+  if (specialties.length === 0) missing.push("a specialty");
+  if (form.location.trim().length < 2) missing.push("where you live");
+  if (form.currently_working === "") missing.push("if you are presently working");
+  if (form.willing_to_relocate === "") missing.push("if you can relocate within Lagos");
+  if (photosLeft > 0) missing.push(`${photosLeft} more photo${photosLeft === 1 ? "" : "s"}`);
+  if (!video) missing.push("a video");
+
+  const formOk = missing.length === 0;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -136,9 +256,12 @@ const CareersPage = () => {
     data.append("phone", form.phone.trim());
     data.append("years_of_experience", form.years_of_experience);
     data.append("social_media", form.social_media.trim());
+    data.append("location", form.location.trim());
+    data.append("currently_working", form.currently_working);
+    data.append("willing_to_relocate", form.willing_to_relocate);
     specialties.forEach((s) => data.append("specialties", s));
     photos.forEach((file) => data.append("photos", file));
-    if (video) data.append("video", video);
+    data.append("video", video);
 
     try {
       await api("/api/barbers/applications/", { method: "POST", body: data });
@@ -177,8 +300,8 @@ const CareersPage = () => {
             Join Our <span className="text-[#fdb515]">Team</span>
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] sm:text-lg">
-            Are you a barber or stylist looking for an opportunity? Tell us
-            about yourself and show us your work.
+            Whether you are a barber, a stylist or looking for another role,
+            tell us about yourself and show us your work.
           </p>
         </div>
       </section>
@@ -190,10 +313,7 @@ const CareersPage = () => {
               <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#fdb515] text-black">
                 <Check className="h-8 w-8" aria-hidden />
               </span>
-              <h2
-                className="mt-6 text-3xl font-bold italic text-black"
-                style={serif}
-              >
+              <h2 className="mt-6 text-3xl font-bold italic text-black" style={serif}>
                 Application received
               </h2>
               <p className="mx-auto mt-3 max-w-md text-sm text-black/70">
@@ -201,12 +321,14 @@ const CareersPage = () => {
                 work and contact you on the phone number you gave us.
               </p>
             </div>
+          ) : path === null ? (
+            <ChooseRole onPick={setPath} />
+          ) : path === "other" ? (
+            <Opportunities onBack={() => setPath(null)} />
           ) : (
             <form onSubmit={submit} noValidate>
-              <h2
-                className="text-2xl font-bold italic text-black sm:text-3xl"
-                style={serif}
-              >
+              <BackButton onClick={() => setPath(null)} />
+              <h2 className="text-2xl font-bold italic text-black sm:text-3xl" style={serif}>
                 Stylist application
               </h2>
 
@@ -241,6 +363,20 @@ const CareersPage = () => {
                 </div>
 
                 <div>
+                  <label htmlFor="location" className={labelClass}>
+                    Location where you reside
+                  </label>
+                  <input
+                    id="location"
+                    type="text"
+                    value={form.location}
+                    onChange={updateField("location")}
+                    placeholder="e.g. Ikorodu, Lagos"
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
                   <label htmlFor="experience" className={labelClass}>
                     Years of experience
                   </label>
@@ -257,6 +393,21 @@ const CareersPage = () => {
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <YesNoSelect
+                    id="working"
+                    label="Are you presently working?"
+                    value={form.currently_working}
+                    onChange={updateField("currently_working")}
+                  />
+                  <YesNoSelect
+                    id="relocate"
+                    label="Willing to relocate within Lagos?"
+                    value={form.willing_to_relocate}
+                    onChange={updateField("willing_to_relocate")}
+                  />
                 </div>
 
                 <div>
@@ -288,7 +439,7 @@ const CareersPage = () => {
 
                 <div>
                   <span className={labelClass}>
-                    Upload your work ({MIN_PHOTOS}-{MAX_PHOTOS} photos)
+                    Upload your work (minimum {MIN_PHOTOS} photos)
                   </span>
 
                   {previews.length > 0 && (
@@ -328,14 +479,14 @@ const CareersPage = () => {
                     </label>
                   )}
                   <p className="mt-1 text-[11px] text-black/50">
-                    {photos.length} of {MAX_PHOTOS} added. Minimum {MIN_PHOTOS}.
-                    Each photo under {MAX_PHOTO_MB}MB.
+                    {photos.length} added. Minimum {MIN_PHOTOS}, maximum{" "}
+                    {MAX_PHOTOS}. Each photo under {MAX_PHOTO_MB}MB.
                   </p>
                 </div>
 
                 <div>
                   <label htmlFor="video" className={labelClass}>
-                    Video (optional)
+                    Video of your work
                   </label>
                   <input
                     id="video"
@@ -357,7 +508,7 @@ const CareersPage = () => {
                     </p>
                   )}
                   <p className="mt-1 text-[11px] text-black/50">
-                    Under {MAX_VIDEO_MB}MB.
+                    Required. Under {MAX_VIDEO_MB}MB.
                   </p>
                 </div>
 
@@ -383,7 +534,7 @@ const CareersPage = () => {
                 )}
               </div>
 
-              <div className="mt-10 flex justify-end">
+              <div className="mt-10 flex flex-col items-end gap-2">
                 <button
                   type="submit"
                   disabled={!formOk || submitting}
@@ -392,6 +543,11 @@ const CareersPage = () => {
                 >
                   {submitting ? "Sending..." : "Submit application"}
                 </button>
+                {!formOk && (
+                  <p className="text-right text-[11px] text-black/50">
+                    Still needed: {missing.join(", ")}.
+                  </p>
+                )}
               </div>
             </form>
           )}
