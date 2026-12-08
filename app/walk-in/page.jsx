@@ -223,7 +223,7 @@ const WalkInPage = () => {
 
         {needLogin && (
           <Link
-            href="/login?next=/walk-in"
+            href="/main-access?next=/walk-in"
             className="mt-2 inline-block text-xs font-extrabold uppercase tracking-wider text-[#c98a00] underline underline-offset-4 hover:text-black"
           >
             Log in

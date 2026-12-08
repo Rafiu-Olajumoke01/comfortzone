@@ -133,7 +133,7 @@ const ShopPage = () => {
     try {
       localStorage.removeItem("user");
     } catch {}
-    router.replace("/login?next=/shop");
+    router.replace("/main-access?next=/shop");
   };
 
   const load = async () => {
@@ -184,7 +184,7 @@ const ShopPage = () => {
     try {
       const user = JSON.parse(localStorage.getItem("user") || "null");
       if (!user) {
-        router.replace("/login?next=/shop");
+        router.replace("/main-access?next=/shop");
       } else if (user.role !== "barber") {
         router.replace("/");
       } else {

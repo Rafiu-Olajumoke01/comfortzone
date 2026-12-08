@@ -600,7 +600,7 @@ const AdminPage = () => {
     }
     if (!getTokens() || !user || user.role !== "admin") {
       clearTokens();
-      window.location.href = "/login?next=/internal";
+      window.location.href = "/main-access?next=/internal";
       return;
     }
 
@@ -614,7 +614,7 @@ const AdminPage = () => {
         .catch((err) => {
           if (err?.status === 401) {
             clearTokens();
-            window.location.href = "/login?next=/internal";
+            window.location.href = "/main-access?next=/internal";
           } else if (first) {
             setToast(errorText(err));
           }
@@ -1026,7 +1026,7 @@ const AdminPage = () => {
     } catch (err) {
       if (err?.status === 401) {
         clearTokens();
-        window.location.href = "/login?next=/internal";
+        window.location.href = "/main-access?next=/internal";
         return;
       }
       // No walk-in endpoint yet: keep it on this device so nothing is lost.

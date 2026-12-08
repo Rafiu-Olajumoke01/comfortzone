@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 
-const HIDDEN = ["/login", "/signup"];
+const HIDDEN = ["/main-access", "/signup"];
 
 export default function ChromeGate({ children }) {
   const pathname = usePathname();

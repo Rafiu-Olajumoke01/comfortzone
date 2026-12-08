@@ -48,7 +48,7 @@ const Navbar = () => {
     localStorage.removeItem("user");
     setUser(null);
     setOpen(false);
-    router.push("/login");
+    router.push("/main-access");
   };
 
   return (
@@ -112,14 +112,7 @@ const Navbar = () => {
                   Log out
                 </button>
               </>
-            ) : (
-              <Link
-                href="/login"
-                className="hidden text-[13px] font-bold uppercase tracking-widest text-white/80 hover:text-white md:block"
-              >
-                Login
-              </Link>
-            )}
+            ) : null}
             <Link
               href="/booking"
               className="-skew-x-12 bg-[#f7b500] px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-black transition hover:bg-white"
@@ -187,15 +180,7 @@ const Navbar = () => {
                 >
                   Log out ({user.first_name || "Account"})
                 </button>
-              ) : (
-                <Link
-                  href="/login"
-                  onClick={() => setOpen(false)}
-                  className="block py-3 text-sm font-bold uppercase tracking-widest text-white/70"
-                >
-                  Login
-                </Link>
-              )}
+              ) : null}
             </li>
           </ul>
         )}

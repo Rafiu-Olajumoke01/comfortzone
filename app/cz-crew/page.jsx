@@ -36,7 +36,7 @@ const BarberDashboard = () => {
     }
 
     if (!getTokens() || !saved || saved.role !== "barber") {
-      router.replace("/login?next=/cz-crew");
+      router.replace("/main-access?next=/cz-crew");
       return;
     }
     setUser(saved);
@@ -73,7 +73,7 @@ const BarberDashboard = () => {
 
   const logout = () => {
     clearTokens();
-    router.push("/login");
+    router.push("/main-access");
   };
 
   const done = bookings.filter((b) => b.status === "completed").length;
