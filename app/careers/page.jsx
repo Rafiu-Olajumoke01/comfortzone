@@ -35,7 +35,7 @@ const YES_NO = [
   { value: "no", label: "No" },
 ];
 
-// Other roles you are hiring for. Each one shows as a card with a WhatsApp apply button.
+// Other roles you are hiring for. Each one shows as a card above the form.
 // Example: { title: "Receptionist", details: "Front desk, bookings and customer care." }
 const OPPORTUNITIES = [];
 
@@ -47,6 +47,9 @@ const inputClass =
 
 const labelClass =
   "mb-2 block text-xs font-extrabold uppercase tracking-wider text-black";
+
+const submitClass =
+  "bg-[#fdb515] px-10 py-3.5 text-xs font-extrabold uppercase tracking-wider text-black transition hover:bg-black hover:text-[#fdb515] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#fdb515] disabled:hover:text-black";
 
 const BackButton = ({ onClick }) => (
   <button
@@ -103,48 +106,171 @@ const ChooseRole = ({ onPick }) => (
   </div>
 );
 
-const Opportunities = ({ onBack }) => (
-  <div>
-    <BackButton onClick={onBack} />
-    <h2 className="text-2xl font-bold italic text-black sm:text-3xl" style={serif}>
-      Explore opportunities
-    </h2>
+const Opportunities = ({ onBack }) => {
+  const [form, setForm] = useState({
+    full_name: "",
+    phone: "",
+    role: "",
+    location: "",
+    about: "",
+  });
+  const [opened, setOpened] = useState(false);
 
-    {OPPORTUNITIES.length === 0 ? (
-      <p className="mt-4 text-sm text-black/70">
-        There are no other openings right now. Message us on WhatsApp and we
-        will keep you in mind.{" "}
-        <a
-          href={`https://wa.me/${SHOP.whatsapp}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-bold text-[#c98a00] hover:underline"
-        >
-          Chat with us
-        </a>
+  const updateField = (field) => (e) =>
+    setForm((f) => ({ ...f, [field]: e.target.value }));
+
+  const phoneOk = form.phone.replace(/\D/g, "").length >= 10;
+  const formOk =
+    form.full_name.trim().length > 1 &&
+    phoneOk &&
+    form.role.trim().length > 1 &&
+    form.location.trim().length > 1;
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!formOk) return;
+
+    const text = [
+      "Hello Comfort Zone,",
+      `I would like to apply for the ${form.role.trim()} role.`,
+      `Name: ${form.full_name.trim()}`,
+      `Phone: ${form.phone.trim()}`,
+      `Location: ${form.location.trim()}`,
+      form.about.trim() ? `About me: ${form.about.trim()}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    window.open(
+      `https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(text)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+    setOpened(true);
+  };
+
+  return (
+    <div>
+      <BackButton onClick={onBack} />
+      <h2 className="text-2xl font-bold italic text-black sm:text-3xl" style={serif}>
+        Explore opportunities
+      </h2>
+      <p className="mt-2 text-sm text-black/70">
+        Tell us the role you want and a little about yourself. This opens
+        WhatsApp with your application ready. Press Send there to deliver it to
+        us.
       </p>
-    ) : (
-      <ul className="mt-6 space-y-4">
-        {OPPORTUNITIES.map((role) => (
-          <li key={role.title} className="border border-black/10 p-5">
-            <h3 className="text-lg font-bold text-black">{role.title}</h3>
-            <p className="mt-1 text-sm text-black/70">{role.details}</p>
-            <a
-              href={`https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(
-                `Hello Comfort Zone, I am interested in the ${role.title} role.`
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-block text-xs font-extrabold uppercase tracking-wider text-[#c98a00] hover:underline"
-            >
-              Apply on WhatsApp
-            </a>
-          </li>
-        ))}
-      </ul>
-    )}
-  </div>
-);
+
+      {OPPORTUNITIES.length > 0 && (
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+          {OPPORTUNITIES.map((item) => (
+            <li key={item.title} className="flex flex-col border border-black/10 p-5">
+              <h3 className="text-lg font-bold text-black">{item.title}</h3>
+              <p className="mt-1 flex-1 text-sm text-black/70">{item.details}</p>
+              <button
+                type="button"
+                onClick={() => setForm((f) => ({ ...f, role: item.title }))}
+                className="mt-3 self-start text-xs font-extrabold uppercase tracking-wider text-[#c98a00] hover:underline"
+              >
+                Apply for this role
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form onSubmit={submit} noValidate className="mt-6 space-y-5">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="o_name" className={labelClass}>
+              Full name
+            </label>
+            <input
+              id="o_name"
+              type="text"
+              value={form.full_name}
+              onChange={updateField("full_name")}
+              placeholder="Your name"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label htmlFor="o_phone" className={labelClass}>
+              Phone number
+            </label>
+            <input
+              id="o_phone"
+              type="tel"
+              value={form.phone}
+              onChange={updateField("phone")}
+              placeholder="080..."
+              className={inputClass}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="o_role" className={labelClass}>
+            Role applying for
+          </label>
+          <input
+            id="o_role"
+            type="text"
+            list="role-suggestions"
+            value={form.role}
+            onChange={updateField("role")}
+            placeholder="e.g. Receptionist"
+            className={inputClass}
+          />
+          <datalist id="role-suggestions">
+            {OPPORTUNITIES.map((item) => (
+              <option key={item.title} value={item.title} />
+            ))}
+          </datalist>
+        </div>
+
+        <div>
+          <label htmlFor="o_location" className={labelClass}>
+            Location where you reside
+          </label>
+          <input
+            id="o_location"
+            type="text"
+            value={form.location}
+            onChange={updateField("location")}
+            placeholder="e.g. Ikorodu, Lagos"
+            className={inputClass}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="o_about" className={labelClass}>
+            About you (optional)
+          </label>
+          <textarea
+            id="o_about"
+            rows={4}
+            value={form.about}
+            onChange={updateField("about")}
+            placeholder="Your experience and why you want this role."
+            className={inputClass}
+          />
+        </div>
+
+        <div className="flex flex-col items-end gap-2">
+          <button type="submit" disabled={!formOk} style={slant} className={submitClass}>
+            Send on WhatsApp
+          </button>
+          {opened && (
+            <p className="text-right text-[11px] text-black/60">
+              WhatsApp opened. Press Send there to deliver your application.
+            </p>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+};
 
 const CareersPage = () => {
   const [path, setPath] = useState(null);
@@ -539,7 +665,7 @@ const CareersPage = () => {
                   type="submit"
                   disabled={!formOk || submitting}
                   style={slant}
-                  className="bg-[#fdb515] px-10 py-3.5 text-xs font-extrabold uppercase tracking-wider text-black transition hover:bg-black hover:text-[#fdb515] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#fdb515] disabled:hover:text-black"
+                  className={submitClass}
                 >
                   {submitting ? "Sending..." : "Submit application"}
                 </button>
