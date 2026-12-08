@@ -6,20 +6,11 @@ import AOS from "aos";
 import "aos/dist/aos.css";
 import { Clock, MapPin, MessageCircle, Phone, Send } from "lucide-react";
 import BookNow from "@/components/BookNow/BookNow";
+import { SHOP } from "@/app/lib/shop";
 
 // Header background photo: must be inside /public. Use a large, sharp, landscape photo.
 const HEADER_IMAGE = "/background.jpg";
 
-// SAMPLE DETAILS: replace with the shop's real information (keep the same as the footer)
-const SHOP = {
-  address: "Shop address, Lagos, Nigeria",
-  phone: "+234 800 000 0000",
-  whatsapp: "234XXXXXXXXXX", // country code first, no + or spaces
-  hours: [
-    { days: "Mon - Sat", time: "9:00 AM - 8:00 PM" },
-    { days: "Sunday", time: "2:00 PM - 7:00 PM" },
-  ],
-};
 
 const SERVICE_OPTIONS = [
   "Classic Haircut",
