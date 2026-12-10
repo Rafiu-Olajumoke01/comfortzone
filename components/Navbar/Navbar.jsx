@@ -55,21 +55,19 @@ const Navbar = () => {
     <div className={`${barlow.className} fixed inset-x-0 top-0 z-50`}>
       {/* Navbar */}
       <header
-        className={`transition-colors duration-300 ${
-          scrolled || open || solid
+        className={`transition-colors duration-300 ${scrolled || open || solid
             ? "border-b border-white/10 bg-black/90 backdrop-blur-md"
             : "border-b border-transparent bg-transparent"
-        }`}
+          }`}
       >
         <nav className="mx-auto flex h-20 max-w-[1400px] items-center justify-between px-4 md:px-8">
-          {/* Logo: swap CZ for the real logo image later */}
-          <Link href="/" className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-sm font-bold text-black">
-              CZ
-            </span>
-            <span className="text-xl font-extrabold uppercase tracking-wide text-white">
-              Comfort Zone
-            </span>
+          {/* Logo */}
+          <Link href="/" className="flex items-center" aria-label="Comfort Zone home">
+            <img
+              src="/Comfortzone Barber & Salon Logo.png"
+              alt="Comfort Zone"
+              className="h-14 w-auto md:h-16"
+            />
           </Link>
 
           {/* Desktop links */}
@@ -78,11 +76,10 @@ const Navbar = () => {
               <li key={link.label}>
                 <Link
                   href={link.href}
-                  className={`border-b-2 pb-1 text-[13px] font-bold uppercase tracking-widest transition-colors hover:border-white/60 hover:text-white ${
-                    isActive(link.href)
+                  className={`border-b-2 pb-1 text-[13px] font-bold uppercase tracking-widest transition-colors hover:border-white/60 hover:text-white ${isActive(link.href)
                       ? "border-white text-white"
                       : "border-transparent text-white/75"
-                  }`}
+                    }`}
                 >
                   {link.label}
                 </Link>
@@ -153,9 +150,8 @@ const Navbar = () => {
                 <Link
                   href={link.href}
                   onClick={() => setOpen(false)}
-                  className={`block py-3 text-sm font-bold uppercase tracking-widest ${
-                    isActive(link.href) ? "text-white" : "text-white/70"
-                  }`}
+                  className={`block py-3 text-sm font-bold uppercase tracking-widest ${isActive(link.href) ? "text-white" : "text-white/70"
+                    }`}
                 >
                   {link.label}
                 </Link>
