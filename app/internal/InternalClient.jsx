@@ -865,6 +865,19 @@ const AdminPage = () => {
     setServicesDirty(true);
   };
 
+  const uploadServiceImage = async (id, file) => {
+    if (!file) return;
+    try {
+      const form = new FormData();
+      form.append("image", file);
+      const updated = await api(`/api/services/admin/${id}/`, { method: "PATCH", auth: true, body: form });
+      setServices((list) => list.map((s) => (s.id === id ? { ...s, image: updated.image || "" } : s)));
+      notify("Picture saved.");
+    } catch (err) {
+      notify(errorText(err));
+    }
+  };
+
   const addBarber = async () => {
     const f = barberForm;
     if (!f.first_name.trim() || !f.email.trim() || f.password.length < 8) return;
@@ -2166,6 +2179,15 @@ const AdminPage = () => {
                     <div>
                       <p className="font-extrabold text-white">{s.name}</p>
                       <p className="text-xs text-white/50">{s.active ? "Customers can book this" : "Hidden from booking"}</p>
+                      <label className="mt-1 inline-block cursor-pointer text-xs font-extrabold text-[#fdb515] hover:underline">
+                        {s.image ? "Change picture" : "Add picture"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => uploadServiceImage(s.id, e.target.files?.[0])}
+                        />
+                      </label>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-end gap-4">
