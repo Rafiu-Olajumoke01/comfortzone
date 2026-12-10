@@ -609,7 +609,6 @@ const AdminPage = () => {
         .then((list) => {
           const mapped = list.map(mapBooking);
           setBookings(mapped);
-          if (first && mapped.filter((b) => b.status !== "pending").length === 0) setShowDemo(true);
         })
         .catch((err) => {
           if (err?.status === 401) {
