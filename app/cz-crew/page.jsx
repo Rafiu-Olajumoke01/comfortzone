@@ -10,7 +10,6 @@ import {
   ImagePlus,
   LayoutDashboard,
   LogOut,
-  MapPin,
   Trash2,
   Upload,
   User,
@@ -87,16 +86,8 @@ const Title = ({ children, sub }) => (
   </div>
 );
 
-const Tile = ({ label, value, note }) => (
-  <li className="border border-white/10 border-l-2 border-l-[#fdb515] bg-[#262629] p-4">
-    <span className="block text-[11px] font-bold uppercase tracking-[0.15em] text-white/50">{label}</span>
-    <span className="mt-2 block text-2xl font-extrabold text-white">{value}</span>
-    {note && <span className="mt-1 block text-xs text-white/50">{note}</span>}
-  </li>
-);
-
 /* ------------------------------------------------------------------ */
-/* OVERVIEW: clock in and out                                          */
+/* OVERVIEW: one slim attendance line                                  */
 /* ------------------------------------------------------------------ */
 
 const Overview = ({ name, today, fetchedAt, now, busy, error, onClock }) => {
@@ -106,8 +97,11 @@ const Overview = ({ name, today, fetchedAt, now, busy, error, onClock }) => {
     (today?.worked_minutes || 0) + (onShift ? Math.max(0, Math.floor((now - fetchedAt) / 60000)) : 0);
 
   const confirmOut = () => {
-    if (window.confirm("Clock out now? Your time out will be saved for the owner.")) onClock("clock-out");
+    if (window.confirm("Clock out now?")) onClock("clock-out");
   };
+
+  const small =
+    "px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider transition disabled:opacity-50";
 
   return (
     <div>
@@ -115,97 +109,59 @@ const Overview = ({ name, today, fetchedAt, now, busy, error, onClock }) => {
         {greeting(now)}, <span className="text-[#fdb515]">{name}</span>
       </Title>
 
-      <section
-        className={`border-l-4 p-6 sm:p-10 ${
-          onShift ? "border-emerald-400 bg-emerald-400/10" : "border-[#fdb515] bg-[#262629]"
-        }`}
-      >
-        <p
-          className={`flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.25em] ${
-            onShift ? "text-emerald-300" : "text-[#fdb515]"
-          }`}
-        >
-          {onShift ? <Check className="h-4 w-4" aria-hidden /> : <Clock className="h-4 w-4" aria-hidden />}
-          {onShift ? "At work" : signedIn ? "Clocked out" : "Attendance"}
-        </p>
-
-        {!today ? (
-          <p className="mt-4 text-sm text-white/60">Checking your attendance...</p>
-        ) : onShift ? (
-          <>
-            <p className="mt-4 text-5xl font-extrabold leading-none sm:text-7xl">{durationLabel(liveMinutes)}</p>
-            <p className="mt-3 text-base text-white/70">
-              worked today. You clocked in at{" "}
-              <span className="font-extrabold text-white">{clockLabel(today.signed_in_at)}</span>.
+      <section className="flex flex-wrap items-center justify-between gap-3 border border-white/10 border-l-2 border-l-[#fdb515] bg-[#262629] px-4 py-3">
+        <div className="flex items-center gap-3">
+          <Clock className="h-4 w-4 shrink-0 text-[#fdb515]" aria-hidden />
+          <div>
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.15em] text-white/50">Today</p>
+            <p className="text-sm font-bold">
+              {!today
+                ? "Checking..."
+                : signedIn
+                ? `${clockLabel(today.signed_in_at)} - ${
+                    onShift ? "now" : today.signed_out_at ? clockLabel(today.signed_out_at) : "-"
+                  }`
+                : "Not clocked in"}
+              {signedIn && (
+                <span className="ml-2 text-xs font-semibold text-white/50">{durationLabel(liveMinutes)}</span>
+              )}
             </p>
+          </div>
+        </div>
+
+        {today &&
+          (onShift ? (
             <button
               type="button"
               onClick={confirmOut}
               disabled={busy}
-              style={slant}
-              className="mt-8 w-full bg-white px-12 py-5 text-base font-extrabold uppercase tracking-wider text-black transition hover:bg-[#fdb515] disabled:opacity-50 sm:w-auto"
+              className={`${small} border border-white/25 text-white hover:bg-white hover:text-black`}
             >
               {busy ? "Please wait..." : "Clock out"}
             </button>
-          </>
-        ) : signedIn ? (
-          <>
-            <p className="mt-4 text-4xl font-extrabold leading-tight sm:text-6xl">{durationLabel(liveMinutes)} worked</p>
-            <p className="mt-3 text-base text-white/70">
-              You clocked out at{" "}
-              <span className="font-extrabold text-white">
-                {today.signed_out_at ? clockLabel(today.signed_out_at) : "-"}
-              </span>
-              . See you next time.
-            </p>
+          ) : (
             <button
               type="button"
               onClick={() => onClock("clock-in")}
               disabled={busy}
-              className="mt-8 border border-white/25 px-8 py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-white hover:text-black disabled:opacity-50"
+              className={`${small} ${
+                signedIn
+                  ? "border border-white/25 text-white hover:bg-white hover:text-black"
+                  : "bg-[#fdb515] text-black hover:bg-white"
+              }`}
             >
-              {busy ? "Please wait..." : "Clock in again"}
+              {busy ? "Please wait..." : signedIn ? "Clock in again" : "Clock in"}
             </button>
-          </>
-        ) : (
-          <>
-            <h3 className="mt-4 text-3xl font-extrabold leading-tight sm:text-5xl">You have not clocked in today.</h3>
-            <p className="mt-3 max-w-md text-base text-white/70">
-              Tap the button when you reach the shop. The owner sees your time in and your time out.
-            </p>
-            <button
-              type="button"
-              onClick={() => onClock("clock-in")}
-              disabled={busy}
-              style={slant}
-              className="mt-8 w-full bg-[#fdb515] px-12 py-5 text-base font-extrabold uppercase tracking-wider text-black transition hover:bg-white disabled:opacity-50 sm:w-auto"
-            >
-              {busy ? "Please wait..." : "Clock in"}
-            </button>
-            <p className="mt-4 flex items-center gap-2 text-xs text-white/50">
-              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              Turn on your phone location so we can confirm you are at the shop.
-            </p>
-          </>
-        )}
+          ))}
       </section>
 
       {error && (
-        <p role="alert" className="mt-4 border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm font-bold text-red-300">
+        <p role="alert" className="mt-3 border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm font-bold text-red-300">
           {error}
         </p>
       )}
 
-      <ul className="mt-4 grid grid-cols-3 gap-3">
-        <Tile label="Clocked in" value={today?.signed_in_at ? clockLabel(today.signed_in_at) : "Not yet"} />
-        <Tile
-          label="Clocked out"
-          value={onShift ? "Still in" : today?.signed_out_at ? clockLabel(today.signed_out_at) : "-"}
-        />
-        <Tile label="Time worked" value={today ? durationLabel(liveMinutes) : "-"} />
-      </ul>
-
-      <p className="mt-6 text-xs text-white/40">
+      <p className="mt-4 text-xs text-white/40">
         Bookings are accepted on the shop tablet, so they do not show here.
       </p>
     </div>
