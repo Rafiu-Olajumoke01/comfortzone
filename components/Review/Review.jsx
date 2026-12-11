@@ -88,9 +88,9 @@ const Reviews = () => {
           data-aos="fade-down"
           className="flex items-center justify-center gap-4 text-xl font-extrabold uppercase tracking-[0.2em] text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] sm:text-3xl"
         >
-          <span className="hidden h-1 w-10 bg-[#fdb515] sm:block" />
+          <span className="hidden h-1 w-10 bg-white sm:block" />
           Reviews
-          <span className="hidden h-1 w-10 bg-[#fdb515] sm:block" />
+          <span className="hidden h-1 w-10 bg-white sm:block" />
         </p>
 
         {/* Slider */}
