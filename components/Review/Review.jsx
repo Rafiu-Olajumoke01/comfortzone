@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import AOS from "aos";
 import "aos/dist/aos.css";
-import { Quote, Star } from "lucide-react";
+import { ChevronLeft, ChevronRight, Quote, Star } from "lucide-react";
 
 // Background image: it must be inside /public, match the name and extension
 const BG_IMAGE = "/background.jpg";
@@ -89,29 +89,61 @@ const Reviews = () => {
           className="flex items-center justify-center gap-4 text-xl font-extrabold uppercase tracking-[0.2em] text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] sm:text-3xl"
         >
           <span className="hidden h-1 w-10 bg-[#fdb515] sm:block" />
-          Testimonials
+          Reviews
           <span className="hidden h-1 w-10 bg-[#fdb515] sm:block" />
         </p>
 
         {/* Slider */}
         <div
           data-aos="fade-up"
-          className="mt-10"
+          className="relative mt-10"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
         >
+          <button
+            type="button"
+            onClick={prev}
+            aria-label="Previous review"
+            className="absolute left-1 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center border border-white/70 bg-black/60 text-white transition hover:bg-white hover:text-black sm:left-2 sm:h-11 sm:w-11 lg:-left-16"
+          >
+            <ChevronLeft className="h-6 w-6" aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={next}
+            aria-label="Next review"
+            className="absolute right-1 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center border border-white/70 bg-black/60 text-white transition hover:bg-white hover:text-black sm:right-2 sm:h-11 sm:w-11 lg:-right-16"
+          >
+            <ChevronRight className="h-6 w-6" aria-hidden />
+          </button>
+
           <div className="overflow-hidden">
             <div
               className="flex transition-transform duration-700 ease-out"
               style={{ transform: `translateX(-${index * 100}%)` }}
             >
-              {reviews.map(({ name, service, rating, text }) => (
-                <div key={name} className="w-full shrink-0">
-                  <article className="border border-white/20 bg-black/70 p-7 text-white sm:p-10">
+              {reviews.map(({ name, service, rating, text }, i) => (
+                <div
+                  key={name}
+                  className={`w-full shrink-0 transition-opacity duration-700 ${
+                    i === index ? "opacity-100" : "opacity-0"
+                  }`}
+                >
+                  <article
+                    className="relative border-l-4 border-[#fdb515] bg-black/80 px-12 py-8 text-white backdrop-blur-sm sm:px-14 sm:py-12"
+                    style={{
+                      clipPath:
+                        "polygon(0 0, 100% 0, 100% calc(100% - 24px), calc(100% - 24px) 100%, 0 100%)",
+                    }}
+                  >
+                    <span className="absolute bottom-4 right-8 text-sm font-bold tracking-[0.3em] text-white/40">
+                      {String(index + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
+                    </span>
+
                     <Quote
-                      className="h-9 w-9 fill-[#fdb515] text-[#fdb515] sm:h-11 sm:w-11"
+                      className="absolute right-6 top-6 h-16 w-16 fill-white/10 text-white/10 sm:h-24 sm:w-24"
                       aria-hidden
                     />
 
@@ -154,16 +186,30 @@ const Reviews = () => {
           </div>
         </div>
 
+        {/* Timer line */}
+        <div className="mt-8 h-0.5 w-full bg-white/20">
+          <div
+            key={`${index}-${paused}`}
+            className="h-full bg-[#fdb515]"
+            style={
+              paused
+                ? { width: "0%" }
+                : { animation: `czProgress ${AUTO_SLIDE_MS}ms linear forwards` }
+            }
+          />
+        </div>
+        <style>{`@keyframes czProgress{from{width:0}to{width:100%}}`}</style>
+
         {/* Dots */}
-        <div className="mt-6 flex justify-center gap-2">
+        <div className="mt-5 flex justify-center gap-2">
           {reviews.map((r, i) => (
             <button
               key={r.name}
               type="button"
               onClick={() => setIndex(i)}
               aria-label={`Go to review ${i + 1}`}
-              className={`h-2 rounded-full transition-all duration-300 ${
-                i === index ? "w-8 bg-[#fdb515]" : "w-2 bg-white/50"
+              className={`h-1 transition-all duration-300 ${
+                i === index ? "w-10 bg-[#fdb515]" : "w-5 bg-white/40 hover:bg-white/70"
               }`}
             />
           ))}
