@@ -157,8 +157,15 @@ const [dateText, setDateText] = useState("");
   useEffect(() => {
     api("/api/services/")
       .then((list) => {
-        setServices(list.map(toService));
+        const mapped = list.map(toService);
+        setServices(mapped);
         setServicesState("ready");
+        const wanted = new URLSearchParams(window.location.search).get("service");
+        const chosen = mapped.find((s) => String(s.id) === wanted);
+        if (chosen) {
+          setService((current) => current || chosen);
+          setStep((current) => (current === 0 ? 1 : current));
+        }
       })
       .catch(() => setServicesState("error"));
     try {

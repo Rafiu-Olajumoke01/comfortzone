@@ -57,7 +57,11 @@ export default function Services() {
               data-aos="zoom-in"
               data-aos-delay={(i % 4) * 120}
             >
-              <div className="group relative block aspect-[3/4] overflow-hidden bg-neutral-900">
+              <Link
+                href={`/booking?service=${id}`}
+                aria-label={`Book ${name}`}
+                className="group relative block aspect-[3/4] overflow-hidden bg-neutral-900"
+              >
                 <Image
                   src={image}
                   alt={name}
@@ -91,7 +95,7 @@ export default function Services() {
                   aria-hidden
                   className="absolute inset-x-0 bottom-0 h-1 origin-left scale-x-0 bg-[#fdb515] transition-transform duration-500 group-hover:scale-x-100"
                 />
-              </div>
+              </Link>
             </li>
           ))}
         </ul>
