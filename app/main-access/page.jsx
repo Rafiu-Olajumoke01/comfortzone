@@ -66,7 +66,7 @@ const LoginPage = () => {
         u?.role === "admin" || u?.is_staff || u?.is_superuser
           ? "/internal"
           : u?.role === "barber"
-          ? "/barbers"
+          ? "/cz-crew"
           : "/booking";
       router.push(safe ? next : home);
     } catch (err) {
