@@ -6,6 +6,7 @@ import AOS from "aos";
 import "aos/dist/aos.css";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import BookNow from "@/components/BookNow/BookNow";
+import { api } from "@/app/lib/api";
 
 // Header background photo: must be inside /public. Use a large, sharp, landscape photo.
 const HEADER_IMAGE = "/background.jpg";
@@ -40,9 +41,14 @@ const serif = { fontFamily: "'Playfair Display', Georgia, serif" };
 const GalleryPage = () => {
   const [active, setActive] = useState("All");
   const [selected, setSelected] = useState(null); // index inside the filtered list
+  const [live, setLive] = useState([]); // approved pictures from the shop's database
+
+  // Live pictures come first so a newly approved photo shows at the top.
+  // They have no category yet, so they only appear under "All".
+  const allPhotos = [...live, ...photos];
 
   const visible =
-    active === "All" ? photos : photos.filter((p) => p.category === active);
+    active === "All" ? allPhotos : allPhotos.filter((p) => p.category === active);
 
   const close = () => setSelected(null);
   const next = () => setSelected((i) => (i + 1) % visible.length);
@@ -52,6 +58,26 @@ const GalleryPage = () => {
   useEffect(() => {
     // Remove this init if you already call AOS.init() once in your layout
     AOS.init({ duration: 800, easing: "ease-out-cubic", once: true });
+  }, []);
+
+  // Approved pictures uploaded by the barbers and admin. If the request fails,
+  // the sample photos still show.
+  useEffect(() => {
+    api("/api/gallery/")
+      .then((list) => {
+        const items = Array.isArray(list) ? list : list.results || [];
+        setLive(
+          items
+            .filter((g) => g.image)
+            .map((g) => ({
+              src: g.image,
+              alt: g.title || "Our work",
+              category: "Latest",
+              remote: true,
+            }))
+        );
+      })
+      .catch(() => setLive([]));
   }, []);
 
   // Keyboard controls for the viewer
@@ -143,7 +169,7 @@ const GalleryPage = () => {
             <ul className="mt-12 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
               {visible.map((photo, i) => (
                 <li
-                  key={photo.src}
+                  key={`${photo.src}-${i}`}
                   data-aos="fade-up"
                   data-aos-delay={(i % 3) * 100}
                 >
@@ -156,13 +182,14 @@ const GalleryPage = () => {
                     <Image
                       src={photo.src}
                       alt={photo.alt}
+                      unoptimized={Boolean(photo.remote)}
                       fill
                       sizes="(min-width: 1024px) 33vw, 50vw"
                       quality={90}
                       className="object-cover transition duration-500 group-hover:scale-105"
                     />
                     <span className="absolute inset-x-0 bottom-0 translate-y-full bg-black/80 px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-[#fdb515] transition duration-300 group-hover:translate-y-0">
-                      {photo.category}
+                      {photo.remote ? photo.alt : photo.category}
                     </span>
                   </button>
                 </li>
@@ -226,6 +253,7 @@ const GalleryPage = () => {
             <Image
               src={visible[selected].src}
               alt={visible[selected].alt}
+              unoptimized={Boolean(visible[selected].remote)}
               fill
               sizes="90vw"
               quality={95}
