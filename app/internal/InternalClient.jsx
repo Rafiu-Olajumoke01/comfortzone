@@ -73,7 +73,7 @@ const NAV_GROUPS = [
   {
     heading: "Shop",
     items: [
-      { id: "styles", label: "Styles", icon: ImagePlus },
+      { id: "gallery", label: "Gallery", icon: ImagePlus },
       { id: "services", label: "Services", icon: Scissors },
     ],
   },
@@ -540,6 +540,13 @@ const AdminPage = () => {
   const [toast, setToast] = useState("");
   const [confirm, setConfirm] = useState(null);
 
+  // gallery (pictures from barbers waiting for approval, and live ones)
+  const [gallery, setGallery] = useState([]);
+  const [galleryFilter, setGalleryFilter] = useState("pending");
+  const [galleryDraft, setGalleryDraft] = useState({ title: "", file: null });
+  const [galleryKey, setGalleryKey] = useState(0);
+  const [savingGallery, setSavingGallery] = useState(false);
+
   // barbers
   const [team, setTeam] = useState([]);
   const [showBarberForm, setShowBarberForm] = useState(false);
@@ -640,6 +647,9 @@ const AdminPage = () => {
       .catch((err) => setToast(errorText(err)));
     api("/api/services/admin/", { auth: true })
       .then((list) => setServices(list.map(mapService)))
+      .catch((err) => setToast(errorText(err)));
+    api("/api/gallery/admin/", { auth: true })
+      .then((list) => setGallery(Array.isArray(list) ? list : list.results || []))
       .catch((err) => setToast(errorText(err)));
     setStyles(seedStyles());
 
@@ -826,6 +836,55 @@ const AdminPage = () => {
     ) : (
       <span className="text-xs text-white/40">No phone</span>
     );
+
+  const reviewGallery = async (id, status) => {
+    try {
+      const updated = await api(`/api/gallery/admin/${id}/`, {
+        method: "PATCH",
+        auth: true,
+        body: { status },
+      });
+      setGallery((list) => list.map((g) => (g.id === id ? updated : g)));
+      notify(status === "approved" ? "Picture is now live on the website." : "Picture not approved.");
+    } catch (err) {
+      notify(errorText(err));
+    }
+  };
+
+  const askDeleteGallery = (g) =>
+    setConfirm({
+      title: `Delete "${g.title}"?`,
+      body: "This removes the picture from the website and from this list. It cannot be undone.",
+      label: "Delete picture",
+      run: async () => {
+        try {
+          await api(`/api/gallery/admin/${g.id}/`, { method: "DELETE", auth: true });
+          setGallery((list) => list.filter((x) => x.id !== g.id));
+          notify("Picture deleted.");
+        } catch (err) {
+          notify(errorText(err));
+        }
+      },
+    });
+
+  const addGallery = async () => {
+    if (!galleryDraft.file || !galleryDraft.title.trim()) return;
+    setSavingGallery(true);
+    try {
+      const form = new FormData();
+      form.append("title", galleryDraft.title.trim());
+      form.append("image", galleryDraft.file);
+      const created = await api("/api/gallery/admin/", { method: "POST", auth: true, body: form });
+      setGallery((list) => [created, ...list]);
+      setGalleryDraft({ title: "", file: null });
+      setGalleryKey((k) => k + 1);
+      notify("Picture added to the website.");
+    } catch (err) {
+      notify(errorText(err));
+    } finally {
+      setSavingGallery(false);
+    }
+  };
 
   const pickImage = (e) => {
     const file = e.target.files?.[0];
@@ -1111,6 +1170,21 @@ const AdminPage = () => {
   const visibleApps = applications.filter((a) => appFilter === "all" || a.status === appFilter);
   const visibleStyles = styles.filter((s) => styleFilter === "All" || s.category === styleFilter);
 
+  const GALLERY_STATUS = {
+    pending: { label: "Waiting for approval", cls: "bg-amber-400/15 text-amber-300" },
+    approved: { label: "Live on the website", cls: "bg-emerald-400/15 text-emerald-300" },
+    rejected: { label: "Not approved", cls: "bg-red-400/15 text-red-300" },
+  };
+  const GALLERY_FILTERS = [
+    ["pending", "Waiting"],
+    ["approved", "Live"],
+    ["rejected", "Not approved"],
+    ["all", "All"],
+  ];
+  const galleryCount = (f) => gallery.filter((g) => f === "all" || g.status === f).length;
+  const visibleGallery = gallery.filter((g) => galleryFilter === "all" || g.status === galleryFilter);
+  const pendingGallery = gallery.filter((g) => g.status === "pending").length;
+
   const exportBookings = () =>
     downloadCsv("comfort-zone-bookings.csv", [
       ["Reference", "Customer", "Phone", "Service", "Date", "Time", "Barber", "Amount", "Status"],
@@ -1172,7 +1246,7 @@ const AdminPage = () => {
                 {group.heading}
               </p>
               {group.items.map(({ id, label, icon: Icon }) => {
-                const count = id === "applications" ? pendingApps : 0;
+                const count = id === "applications" ? pendingApps : id === "gallery" ? pendingGallery : 0;
                 return (
                   <button
                     key={id}
@@ -2019,8 +2093,121 @@ const AdminPage = () => {
           </div>
         )}
 
-        {/* ============================= STYLES ============================= */}
-        {tab === "styles" && (
+        {/* ============================ GALLERY ============================ */}
+        {tab === "gallery" && (
+          <div>
+            <Title sub="Pictures your barbers upload wait here. Approve one and it appears on the website Gallery page.">
+              Gallery
+            </Title>
+
+            <Panel title="Add a picture" sub="Pictures you add go live straight away." className="mb-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="gal-title" className={labelClass}>
+                    Title
+                  </label>
+                  <input
+                    id="gal-title"
+                    value={galleryDraft.title}
+                    maxLength={100}
+                    onChange={(e) => setGalleryDraft((d) => ({ ...d, title: e.target.value }))}
+                    placeholder="e.g. Low taper fade"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="gal-file" className={labelClass}>
+                    Picture
+                  </label>
+                  <input
+                    key={galleryKey}
+                    id="gal-file"
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setGalleryDraft((d) => ({ ...d, file: e.target.files?.[0] || null }))}
+                    className="block w-full text-sm text-white/70 file:mr-4 file:border-0 file:bg-[#fdb515] file:px-5 file:py-3 file:text-xs file:font-extrabold file:text-black"
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={addGallery}
+                disabled={!galleryDraft.file || !galleryDraft.title.trim() || savingGallery}
+                style={slant}
+                className={`${btnClass} mt-5`}
+              >
+                {savingGallery ? "Adding..." : "Add to website"}
+              </button>
+            </Panel>
+
+            <div className="mb-5 flex flex-wrap gap-2">
+              {GALLERY_FILTERS.map(([f, label]) => (
+                <Chip key={f} active={galleryFilter === f} onClick={() => setGalleryFilter(f)}>
+                  {label} ({galleryCount(f)})
+                </Chip>
+              ))}
+            </div>
+
+            {visibleGallery.length === 0 ? (
+              <Empty>
+                {galleryFilter === "pending"
+                  ? "Nothing is waiting for approval."
+                  : "No pictures here yet."}
+              </Empty>
+            ) : (
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {visibleGallery.map((g) => {
+                  const st = GALLERY_STATUS[g.status] || GALLERY_STATUS.pending;
+                  return (
+                    <li key={g.id} className="border border-white/10 bg-[#262629]">
+                      <div className="relative aspect-[4/3] bg-[#131315]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={g.image} alt={g.title} className="h-full w-full object-cover" />
+                      </div>
+                      <div className="space-y-3 p-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <span className="min-w-0">
+                            <span className="block truncate font-extrabold text-white">{g.title}</span>
+                            <span className="block truncate text-xs text-white/50">
+                              {g.uploaded_by_name ? `By ${g.uploaded_by_name}` : "Added by the shop"}
+                              {g.created_at && ` · ${appDate(g.created_at)}`}
+                            </span>
+                          </span>
+                          <span className={`shrink-0 px-2 py-1 text-[11px] font-extrabold ${st.cls}`}>
+                            {st.label}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {g.status !== "approved" && (
+                            <button type="button" className={smallBtn} onClick={() => reviewGallery(g.id, "approved")}>
+                              Approve
+                            </button>
+                          )}
+                          {g.status !== "rejected" && (
+                            <button type="button" className={dangerBtn} onClick={() => reviewGallery(g.id, "rejected")}>
+                              {g.status === "approved" ? "Take down" : "Reject"}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => askDeleteGallery(g)}
+                            aria-label={`Delete ${g.title}`}
+                            className="ml-auto flex h-8 w-8 items-center justify-center border border-white/15 text-red-300 transition hover:bg-red-600 hover:text-white"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden />
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {/* ============================= STYLES (old sample list, switched off) ============================= */}
+        {tab === "styles-old" && (
           <div>
             <Title sub="Sample list for now. It is not connected to the gallery yet.">Styles</Title>
 
