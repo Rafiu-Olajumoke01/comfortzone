@@ -99,7 +99,7 @@ export default function AboutUs() {
           <Link
             data-aos="zoom-in"
             data-aos-delay="600"
-            href="#book"
+            href="/booking"
             className="mt-8 inline-flex items-center justify-center bg-[#fdb515] px-8 py-3.5 text-[11px] font-bold uppercase tracking-widest text-black transition-colors hover:bg-black hover:text-[#fdb515]"
           >
             Book Appointment
