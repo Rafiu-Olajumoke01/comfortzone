@@ -573,7 +573,7 @@ const AdminPage = () => {
   // gallery (pictures from barbers waiting for approval, and live ones)
   const [gallery, setGallery] = useState([]);
   const [galleryFilter, setGalleryFilter] = useState("pending");
-  const [galleryDraft, setGalleryDraft] = useState({ title: "", file: null });
+  const [galleryDraft, setGalleryDraft] = useState({ file: null });
   const [galleryKey, setGalleryKey] = useState(0);
   const [savingGallery, setSavingGallery] = useState(false);
 
@@ -939,7 +939,7 @@ const AdminPage = () => {
 
   const askDeleteGallery = (g) =>
     setConfirm({
-      title: `Delete "${g.title}"?`,
+      title: "Delete this picture?",
       body: "This removes the picture from the website and from this list. It cannot be undone.",
       label: "Delete picture",
       run: async () => {
@@ -954,15 +954,15 @@ const AdminPage = () => {
     });
 
   const addGallery = async () => {
-    if (!galleryDraft.file || !galleryDraft.title.trim()) return;
+    if (!galleryDraft.file) return;
     setSavingGallery(true);
     try {
       const form = new FormData();
-      form.append("title", galleryDraft.title.trim());
+      form.append("title", "Photo"); // pictures are shown without a title
       form.append("image", galleryDraft.file);
       const created = await api("/api/gallery/admin/", { method: "POST", auth: true, body: form });
       setGallery((list) => [created, ...list]);
-      setGalleryDraft({ title: "", file: null });
+      setGalleryDraft({ file: null });
       setGalleryKey((k) => k + 1);
       notify("Picture added to the website.");
     } catch (err) {
@@ -2249,20 +2249,7 @@ const AdminPage = () => {
             </Title>
 
             <Panel title="Add a picture" sub="Pictures you add go live straight away." className="mb-6">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="gal-title" className={labelClass}>
-                    Title
-                  </label>
-                  <input
-                    id="gal-title"
-                    value={galleryDraft.title}
-                    maxLength={100}
-                    onChange={(e) => setGalleryDraft((d) => ({ ...d, title: e.target.value }))}
-                    placeholder="e.g. Low taper fade"
-                    className={inputClass}
-                  />
-                </div>
+              <div className="grid gap-4">
                 <div>
                   <label htmlFor="gal-file" className={labelClass}>
                     Picture
@@ -2280,7 +2267,7 @@ const AdminPage = () => {
               <button
                 type="button"
                 onClick={addGallery}
-                disabled={!galleryDraft.file || !galleryDraft.title.trim() || savingGallery}
+                disabled={!galleryDraft.file || savingGallery}
                 style={slant}
                 className={`${btnClass} mt-5`}
               >
@@ -2310,16 +2297,17 @@ const AdminPage = () => {
                     <li key={g.id} className="border border-white/10 bg-[#262629]">
                       <div className="relative aspect-[4/3] bg-[#131315]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={g.image} alt={g.title} className="h-full w-full object-cover" />
+                        <img src={g.image} alt="Gallery picture" className="h-full w-full object-cover" />
                       </div>
                       <div className="space-y-3 p-4">
                         <div className="flex items-start justify-between gap-3">
                           <span className="min-w-0">
-                            <span className="block truncate font-extrabold text-white">{g.title}</span>
-                            <span className="block truncate text-xs text-white/50">
+                            <span className="block truncate font-extrabold text-white">
                               {g.uploaded_by_name ? `By ${g.uploaded_by_name}` : "Added by the shop"}
-                              {g.created_at && ` · ${appDate(g.created_at)}`}
                             </span>
+                            {g.created_at && (
+                              <span className="block truncate text-xs text-white/50">{appDate(g.created_at)}</span>
+                            )}
                           </span>
                           <span className={`shrink-0 px-2 py-1 text-[11px] font-extrabold ${st.cls}`}>
                             {st.label}
@@ -2339,7 +2327,7 @@ const AdminPage = () => {
                           <button
                             type="button"
                             onClick={() => askDeleteGallery(g)}
-                            aria-label={`Delete ${g.title}`}
+                            aria-label="Delete picture"
                             className="ml-auto flex h-8 w-8 items-center justify-center border border-white/15 text-red-300 transition hover:bg-red-600 hover:text-white"
                           >
                             <Trash2 className="h-4 w-4" aria-hidden />
