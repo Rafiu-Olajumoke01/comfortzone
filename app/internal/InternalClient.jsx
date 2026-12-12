@@ -13,6 +13,7 @@ import {
   EyeOff,
   ImagePlus,
   LayoutDashboard,
+  Lock,
   MessageCircle,
   Phone,
   Plus,
@@ -76,6 +77,10 @@ const NAV_GROUPS = [
       { id: "gallery", label: "Gallery", icon: ImagePlus },
       { id: "services", label: "Services", icon: Scissors },
     ],
+  },
+  {
+    heading: "Account",
+    items: [{ id: "settings", label: "Settings", icon: Lock }],
   },
 ];
 
@@ -540,6 +545,13 @@ const AdminPage = () => {
   const [toast, setToast] = useState("");
   const [confirm, setConfirm] = useState(null);
 
+  // the logged-in owner, and the change-password form
+  const [me, setMe] = useState(null);
+  const [pwForm, setPwForm] = useState({ old: "", next: "", again: "" });
+  const [pwShow, setPwShow] = useState(false);
+  const [pwError, setPwError] = useState("");
+  const [savingPw, setSavingPw] = useState(false);
+
   // gallery (pictures from barbers waiting for approval, and live ones)
   const [gallery, setGallery] = useState([]);
   const [galleryFilter, setGalleryFilter] = useState("pending");
@@ -610,6 +622,7 @@ const AdminPage = () => {
       window.location.href = "/main-access?next=/internal";
       return;
     }
+    setMe(user);
 
     const loadBookings = (first) =>
       api("/api/bookings/", { auth: true })
@@ -836,6 +849,36 @@ const AdminPage = () => {
     ) : (
       <span className="text-xs text-white/40">No phone</span>
     );
+
+  const changePassword = async () => {
+    setPwError("");
+    if (pwForm.next.length < 8) {
+      setPwError("The new password must be at least 8 characters.");
+      return;
+    }
+    if (pwForm.next !== pwForm.again) {
+      setPwError("The two new passwords do not match.");
+      return;
+    }
+    if (pwForm.next === pwForm.old) {
+      setPwError("Choose a password that is different from the current one.");
+      return;
+    }
+    setSavingPw(true);
+    try {
+      await api("/api/auth/change-password/", {
+        method: "POST",
+        auth: true,
+        body: { old_password: pwForm.old, new_password: pwForm.next },
+      });
+      setPwForm({ old: "", next: "", again: "" });
+      notify("Password changed. Use the new one next time you log in.");
+    } catch (err) {
+      setPwError(errorText(err));
+    } finally {
+      setSavingPw(false);
+    }
+  };
 
   const reviewGallery = async (id, status) => {
     try {
@@ -2451,6 +2494,102 @@ const AdminPage = () => {
               >
                 <Plus className="h-4 w-4" aria-hidden /> Add service
               </button>
+            </Panel>
+          </div>
+        )}
+
+        {/* ============================ SETTINGS ============================ */}
+        {tab === "settings" && (
+          <div>
+            <Title sub="Your login details. Only you should know your password.">Settings</Title>
+
+            <Panel title="Your account" className="mb-6 max-w-xl">
+              <dl className="grid gap-4 sm:grid-cols-2">
+                <Field label="Name">{[me?.first_name, me?.last_name].filter(Boolean).join(" ")}</Field>
+                <Field label="Email">{me?.email}</Field>
+              </dl>
+            </Panel>
+
+            <Panel
+              title="Change password"
+              sub="Use at least 8 characters, and something nobody else can guess."
+              className="max-w-xl"
+            >
+              <div className="space-y-4">
+                <div>
+                  <label htmlFor="pw-old" className={labelClass}>
+                    Current password
+                  </label>
+                  <input
+                    id="pw-old"
+                    type={pwShow ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={pwForm.old}
+                    onChange={(e) => {
+                      setPwForm((f) => ({ ...f, old: e.target.value }));
+                      setPwError("");
+                    }}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pw-new" className={labelClass}>
+                    New password
+                  </label>
+                  <input
+                    id="pw-new"
+                    type={pwShow ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={pwForm.next}
+                    onChange={(e) => {
+                      setPwForm((f) => ({ ...f, next: e.target.value }));
+                      setPwError("");
+                    }}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pw-again" className={labelClass}>
+                    Type the new password again
+                  </label>
+                  <input
+                    id="pw-again"
+                    type={pwShow ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={pwForm.again}
+                    onChange={(e) => {
+                      setPwForm((f) => ({ ...f, again: e.target.value }));
+                      setPwError("");
+                    }}
+                    className={inputClass}
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPwShow((v) => !v)}
+                  className="inline-flex items-center gap-2 text-xs font-bold text-white/60 hover:text-white"
+                >
+                  {pwShow ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+                  {pwShow ? "Hide passwords" : "Show passwords"}
+                </button>
+
+                {pwError && (
+                  <p role="alert" className="border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm font-bold text-red-300">
+                    {pwError}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={changePassword}
+                  disabled={savingPw || !pwForm.old || !pwForm.next || !pwForm.again}
+                  style={slant}
+                  className={btnClass}
+                >
+                  {savingPw ? "Saving..." : "Change password"}
+                </button>
+              </div>
             </Panel>
           </div>
         )}
