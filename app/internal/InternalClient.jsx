@@ -103,6 +103,14 @@ const APP_STATUS = {
 const BARBER_PERCENT = 30;
 const SHOP_PERCENT = 100 - BARBER_PERCENT;
 
+// Paystack's local fee: 1.5%, plus N100 on payments of N2,500 and above, never more than N2,000.
+// Only online bookings pay it. Walk-ins paid at the shop have no fee.
+const paystackFee = (b) => {
+  if (b.walkIn) return 0;
+  const fee = b.amount * 0.015 + (b.amount >= 2500 ? 100 : 0);
+  return Math.min(fee, 2000);
+};
+
 const JOB_STATUS = {
   pending: { label: "Pending", cls: "bg-amber-400/15 text-amber-300" },
   shortlisted: { label: "Shortlisted", cls: "bg-emerald-400/15 text-emerald-300" },
@@ -820,22 +828,26 @@ const AdminPage = () => {
   const finOnline = sum(finRows.filter((b) => !b.walkIn));
   const finWalk = sum(finRows.filter((b) => b.walkIn));
   const finWalkCount = finRows.filter((b) => b.walkIn).length;
-  const finBarberShare = Math.round((finTotal * BARBER_PERCENT) / 100);
-  const finShopShare = finTotal - finBarberShare;
+  const finFees = Math.round(finRows.reduce((t, b) => t + paystackFee(b), 0));
+  const finNet = finTotal - finFees;
+  const finBarberShare = Math.round((finNet * BARBER_PERCENT) / 100);
+  const finShopShare = finNet - finBarberShare;
 
   // Money per barber for the period (online bookings and walk-ins together).
   const barberEarnings = (() => {
     const map = new Map();
     finRows.forEach((b) => {
       const key = b.barberFull || "No barber assigned";
-      const row = map.get(key) || { name: key, sales: 0, count: 0 };
+      const row = map.get(key) || { name: key, sales: 0, fees: 0, count: 0 };
       row.sales += b.amount;
+      row.fees += paystackFee(b);
       row.count += 1;
       map.set(key, row);
     });
     return [...map.values()]
-      .map((r) => ({ ...r, barber: Math.round((r.sales * BARBER_PERCENT) / 100) }))
-      .map((r) => ({ ...r, shop: r.sales - r.barber }))
+      .map((r) => ({ ...r, fees: Math.round(r.fees), net: r.sales - Math.round(r.fees) }))
+      .map((r) => ({ ...r, barber: Math.round((r.net * BARBER_PERCENT) / 100) }))
+      .map((r) => ({ ...r, shop: r.net - r.barber }))
       .sort((a, b) => b.sales - a.sales);
   })();
   const finDelta = sum(finPrev) ? Math.round(((finTotal - sum(finPrev)) / sum(finPrev)) * 100) : null;
@@ -1461,7 +1473,12 @@ const AdminPage = () => {
               />
             </div>
 
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              <Tile
+                label="Paystack fees"
+                value={money(finFees)}
+                note={`Taken off first. ${money(finNet)} left to share`}
+              />
               <Tile
                 label={`Shop share (${SHOP_PERCENT}%)`}
                 value={money(finShopShare)}
@@ -1477,19 +1494,20 @@ const AdminPage = () => {
             <div className="mt-6">
               <Panel
                 title="What each barber earns"
-                sub={`${BARBER_PERCENT}% of every payment, online and walk-in`}
+                sub={`Paystack fee taken off first, then ${BARBER_PERCENT}% to the barber and ${SHOP_PERCENT}% to the shop`}
                 badge={`${finDays} days`}
               >
                 {barberEarnings.length === 0 ? (
                   <p className="text-sm text-white/60">No paid sales in this period.</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[520px] text-left text-sm">
+                    <table className="w-full min-w-[640px] text-left text-sm">
                       <thead>
                         <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-white/50">
                           <th className="py-2 pr-4 font-extrabold">Barber</th>
                           <th className="py-2 pr-4 font-extrabold">Customers</th>
                           <th className="py-2 pr-4 font-extrabold">Sales</th>
+                          <th className="py-2 pr-4 font-extrabold">Paystack fee</th>
                           <th className="py-2 pr-4 font-extrabold text-[#fdb515]">Barber {BARBER_PERCENT}%</th>
                           <th className="py-2 font-extrabold">Shop {SHOP_PERCENT}%</th>
                         </tr>
@@ -1500,6 +1518,7 @@ const AdminPage = () => {
                             <td className="py-3 pr-4 font-bold text-white">{r.name}</td>
                             <td className="py-3 pr-4 text-white/70">{r.count}</td>
                             <td className="py-3 pr-4 text-white/70">{money(r.sales)}</td>
+                            <td className="py-3 pr-4 text-white/70">{money(r.fees)}</td>
                             <td className="py-3 pr-4 font-extrabold text-[#fdb515]">{money(r.barber)}</td>
                             <td className="py-3 font-bold text-white">{money(r.shop)}</td>
                           </tr>
@@ -1801,7 +1820,7 @@ const AdminPage = () => {
         {tab === "walkins" && (
           <div>
             <Title
-              sub="Customers who walked in and paid without booking. They count in your sales."
+              sub="Customers who walked in and paid without booking, recorded at the shop. They count in your sales."
               action={exportButton(exportWalkIns)}
             >
               Walk-ins
@@ -1821,140 +1840,14 @@ const AdminPage = () => {
               />
             </div>
 
-            <div className="grid gap-6 xl:grid-cols-5">
-              <Panel title="Record a walk-in" sub="Fill this the moment they pay" className="xl:col-span-2">
-                <div className="space-y-4">
-                  <div>
-                    <label htmlFor="walk-service" className={labelClass}>
-                      Service
-                    </label>
-                    <select
-                      id="walk-service"
-                      value={walkForm.service}
-                      onChange={(e) => chooseWalkService(e.target.value)}
-                      className={inputClass}
-                    >
-                      <option value="">Choose a service</option>
-                      {svcOptions.map((s) => (
-                        <option key={s.name} value={s.name}>
-                          {s.name} · {money(s.price)}
-                        </option>
-                      ))}
-                      <option value="__other">Other (type it in)</option>
-                    </select>
-                    {walkForm.service === "__other" && (
-                      <input
-                        value={walkForm.custom}
-                        onChange={(e) => setWalkForm((f) => ({ ...f, custom: e.target.value }))}
-                        placeholder="What did they do?"
-                        aria-label="Custom service name"
-                        className={`${inputClass} mt-2`}
-                      />
-                    )}
-                  </div>
-
-                  <div>
-                    <label htmlFor="walk-amount" className={labelClass}>
-                      Amount paid (₦)
-                    </label>
-                    <input
-                      id="walk-amount"
-                      type="number"
-                      min="0"
-                      value={walkForm.amount}
-                      onChange={(e) => setWalkForm((f) => ({ ...f, amount: e.target.value }))}
-                      placeholder="0"
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div>
-                    <p className={labelClass}>How did they pay?</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {METHODS.map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          onClick={() => setWalkForm((f) => ({ ...f, method: m }))}
-                          className={`border px-3 py-3 text-xs font-extrabold uppercase tracking-wider transition ${
-                            walkForm.method === m
-                              ? "border-[#fdb515] bg-[#fdb515] text-black"
-                              : "border-white/15 text-white/75 hover:border-white/50"
-                          }`}
-                        >
-                          {METHOD_LABEL[m]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="walk-barber" className={labelClass}>
-                      Barber (optional)
-                    </label>
-                    <select
-                      id="walk-barber"
-                      value={walkForm.barber}
-                      onChange={(e) => setWalkForm((f) => ({ ...f, barber: e.target.value }))}
-                      className={inputClass}
-                    >
-                      <option value="">Not recorded</option>
-                      {team.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="walk-name" className={labelClass}>
-                        Name (optional)
-                      </label>
-                      <input
-                        id="walk-name"
-                        value={walkForm.name}
-                        onChange={(e) => setWalkForm((f) => ({ ...f, name: e.target.value }))}
-                        placeholder="Customer name"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="walk-phone" className={labelClass}>
-                        Phone (optional)
-                      </label>
-                      <input
-                        id="walk-phone"
-                        type="tel"
-                        value={walkForm.phone}
-                        onChange={(e) => setWalkForm((f) => ({ ...f, phone: e.target.value }))}
-                        placeholder="080..."
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={addWalkIn}
-                    disabled={!canSaveWalk || savingWalk}
-                    style={slant}
-                    className={`${btnClass} inline-flex items-center gap-2`}
-                  >
-                    <Banknote className="h-4 w-4" aria-hidden />
-                    {savingWalk ? "Saving..." : "Record walk-in"}
-                  </button>
-                </div>
-              </Panel>
-
-              <div className="xl:col-span-3">
+            <div>
+              <div>
                 <div className="mb-4">
                   <SearchBox value={walkQuery} onChange={setWalkQuery} placeholder="Search name, phone, reference or service" />
                 </div>
 
                 {visibleWalk.length === 0 ? (
-                  <Empty>No walk-ins recorded yet. Record one on the left and it shows here and in your sales.</Empty>
+                  <Empty>No walk-ins recorded yet. Walk-ins recorded at the shop show here and in your sales.</Empty>
                 ) : (
                   <ul className="divide-y divide-white/10 border border-white/10 bg-[#262629]">
                     {visibleWalk.slice(0, 30).map((b) => (
