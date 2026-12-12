@@ -99,6 +99,10 @@ const APP_STATUS = {
   more_info: { label: "More info asked", cls: "bg-sky-400/15 text-sky-300" },
 };
 
+// How every payment is shared. Change the 30 here and the whole dashboard follows.
+const BARBER_PERCENT = 30;
+const SHOP_PERCENT = 100 - BARBER_PERCENT;
+
 const JOB_STATUS = {
   pending: { label: "Pending", cls: "bg-amber-400/15 text-amber-300" },
   shortlisted: { label: "Shortlisted", cls: "bg-emerald-400/15 text-emerald-300" },
@@ -816,6 +820,24 @@ const AdminPage = () => {
   const finOnline = sum(finRows.filter((b) => !b.walkIn));
   const finWalk = sum(finRows.filter((b) => b.walkIn));
   const finWalkCount = finRows.filter((b) => b.walkIn).length;
+  const finBarberShare = Math.round((finTotal * BARBER_PERCENT) / 100);
+  const finShopShare = finTotal - finBarberShare;
+
+  // Money per barber for the period (online bookings and walk-ins together).
+  const barberEarnings = (() => {
+    const map = new Map();
+    finRows.forEach((b) => {
+      const key = b.barberFull || "No barber assigned";
+      const row = map.get(key) || { name: key, sales: 0, count: 0 };
+      row.sales += b.amount;
+      row.count += 1;
+      map.set(key, row);
+    });
+    return [...map.values()]
+      .map((r) => ({ ...r, barber: Math.round((r.sales * BARBER_PERCENT) / 100) }))
+      .map((r) => ({ ...r, shop: r.sales - r.barber }))
+      .sort((a, b) => b.sales - a.sales);
+  })();
   const finDelta = sum(finPrev) ? Math.round(((finTotal - sum(finPrev)) / sum(finPrev)) * 100) : null;
   const finExpenses = showDemo ? Math.round(finTotal * 0.27) : null;
 
@@ -1437,6 +1459,56 @@ const AdminPage = () => {
                 value={finExpenses == null ? "Not tracked" : money(finExpenses)}
                 note={finExpenses == null ? "Expense tracking is not connected yet" : "Sample figure"}
               />
+            </div>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Tile
+                label={`Shop share (${SHOP_PERCENT}%)`}
+                value={money(finShopShare)}
+                note="Stays with the shop"
+              />
+              <Tile
+                label={`Barbers share (${BARBER_PERCENT}%)`}
+                value={money(finBarberShare)}
+                note="To be paid out to barbers"
+              />
+            </div>
+
+            <div className="mt-6">
+              <Panel
+                title="What each barber earns"
+                sub={`${BARBER_PERCENT}% of every payment, online and walk-in`}
+                badge={`${finDays} days`}
+              >
+                {barberEarnings.length === 0 ? (
+                  <p className="text-sm text-white/60">No paid sales in this period.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[520px] text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-white/50">
+                          <th className="py-2 pr-4 font-extrabold">Barber</th>
+                          <th className="py-2 pr-4 font-extrabold">Customers</th>
+                          <th className="py-2 pr-4 font-extrabold">Sales</th>
+                          <th className="py-2 pr-4 font-extrabold text-[#fdb515]">Barber {BARBER_PERCENT}%</th>
+                          <th className="py-2 font-extrabold">Shop {SHOP_PERCENT}%</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {barberEarnings.map((r) => (
+                          <tr key={r.name} className="border-b border-white/5">
+                            <td className="py-3 pr-4 font-bold text-white">{r.name}</td>
+                            <td className="py-3 pr-4 text-white/70">{r.count}</td>
+                            <td className="py-3 pr-4 text-white/70">{money(r.sales)}</td>
+                            <td className="py-3 pr-4 font-extrabold text-[#fdb515]">{money(r.barber)}</td>
+                            <td className="py-3 font-bold text-white">{money(r.shop)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Panel>
             </div>
 
             <div className="mt-6 grid gap-6 xl:grid-cols-3">
