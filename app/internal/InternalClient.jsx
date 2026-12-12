@@ -99,6 +99,12 @@ const APP_STATUS = {
   more_info: { label: "More info asked", cls: "bg-sky-400/15 text-sky-300" },
 };
 
+const JOB_STATUS = {
+  pending: { label: "Pending", cls: "bg-amber-400/15 text-amber-300" },
+  shortlisted: { label: "Shortlisted", cls: "bg-emerald-400/15 text-emerald-300" },
+  rejected: { label: "Rejected", cls: "bg-red-400/15 text-red-300" },
+};
+
 const SPECIALTY_LABEL = {
   fade: "Fade",
   kids_haircut: "Kids Haircut",
@@ -573,6 +579,7 @@ const AdminPage = () => {
 
   // applications
   const [applications, setApplications] = useState([]);
+  const [jobApps, setJobApps] = useState([]);
   const [appFilter, setAppFilter] = useState("all");
   const [openApp, setOpenApp] = useState(null);
   const [appNote, setAppNote] = useState("");
@@ -658,6 +665,9 @@ const AdminPage = () => {
     api("/api/barbers/admin/applications/", { auth: true })
       .then((list) => setApplications(list))
       .catch((err) => setToast(errorText(err)));
+    api("/api/barbers/admin/jobs/", { auth: true })
+      .then((list) => setJobApps(Array.isArray(list) ? list : list.results || []))
+      .catch(() => setJobApps([]));
     api("/api/services/admin/", { auth: true })
       .then((list) => setServices(list.map(mapService)))
       .catch((err) => setToast(errorText(err)));
@@ -1051,6 +1061,53 @@ const AdminPage = () => {
       setApproving(false);
     }
   };
+
+  const askDeleteApplication = (a) =>
+    setConfirm({
+      title: `Delete ${a.full_name}'s application?`,
+      body: "This removes the application and all their photos and video for good. This cannot be undone.",
+      label: "Delete application",
+      run: async () => {
+        try {
+          await api(`/api/barbers/admin/applications/${a.id}/`, { method: "DELETE", auth: true });
+          setApplications((list) => list.filter((x) => x.id !== a.id));
+          setOpenApp((cur) => (cur && cur.id === a.id ? null : cur));
+          notify("Application deleted.");
+        } catch (err) {
+          notify(errorText(err));
+        }
+      },
+    });
+
+  const reviewJob = async (id, status) => {
+    try {
+      const updated = await api(`/api/barbers/admin/jobs/${id}/`, {
+        method: "PATCH",
+        auth: true,
+        body: { status },
+      });
+      setJobApps((list) => list.map((j) => (j.id === id ? updated : j)));
+      notify("Application updated.");
+    } catch (err) {
+      notify(errorText(err));
+    }
+  };
+
+  const askDeleteJob = (j) =>
+    setConfirm({
+      title: `Delete ${j.full_name}'s application?`,
+      body: "This removes the application and their resume for good. This cannot be undone.",
+      label: "Delete application",
+      run: async () => {
+        try {
+          await api(`/api/barbers/admin/jobs/${j.id}/`, { method: "DELETE", auth: true });
+          setJobApps((list) => list.filter((x) => x.id !== j.id));
+          notify("Application deleted.");
+        } catch (err) {
+          notify(errorText(err));
+        }
+      },
+    });
 
   const askDeleteBarber = (t) =>
     setConfirm({
@@ -2118,21 +2175,110 @@ const AdminPage = () => {
                           </span>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        className={smallBtn}
-                        onClick={() => {
-                          setOpenApp(a);
-                          setAppNote(a.admin_note || "");
-                        }}
-                      >
-                        Review application
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          className={smallBtn}
+                          onClick={() => {
+                            setOpenApp(a);
+                            setAppNote(a.admin_note || "");
+                          }}
+                        >
+                          Review application
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => askDeleteApplication(a)}
+                          className="border border-red-500/50 px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-red-300 transition hover:bg-red-600 hover:text-white"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                   </li>
                 ))}
               </ul>
             )}
+
+            {/* Job applications (Explore opportunities, with resume) */}
+            <div className="mt-12">
+              <Title sub="Other roles. People who applied through Explore opportunities and uploaded a resume.">
+                Job applications
+              </Title>
+              {jobApps.length === 0 ? (
+                <Empty>No job applications yet.</Empty>
+              ) : (
+                <ul className="space-y-4">
+                  {jobApps.map((j) => (
+                    <li key={j.id} className="border border-white/10 border-l-4 border-l-white/30 bg-[#262629] p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <p className="text-lg font-extrabold text-white">{j.full_name}</p>
+                          <p className="text-xs text-white/50">Applied {appDate(j.created_at)}</p>
+                        </div>
+                        <span
+                          className={`inline-block px-3 py-1 text-xs font-extrabold ${
+                            (JOB_STATUS[j.status] || JOB_STATUS.pending).cls
+                          }`}
+                        >
+                          {(JOB_STATUS[j.status] || JOB_STATUS.pending).label}
+                        </span>
+                      </div>
+
+                      <dl className="mt-4 grid gap-4 border-t border-white/10 pt-4 sm:grid-cols-3">
+                        <Field label="Role">{j.role}</Field>
+                        <Field label="Location">{j.location}</Field>
+                        <Field label="Phone">{j.phone}</Field>
+                      </dl>
+
+                      {j.about && <p className="mt-4 whitespace-pre-line text-sm text-white/70">{j.about}</p>}
+
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                        {j.resume && (
+                          <a
+                            href={j.resume}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="bg-[#fdb515] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-black transition hover:bg-white"
+                          >
+                            Open resume
+                          </a>
+                        )}
+                        <a
+                          href={whatsapp(j.phone)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={ghostBtn}
+                        >
+                          WhatsApp
+                        </a>
+                        {j.status !== "shortlisted" && (
+                          <button type="button" className={ghostBtn} onClick={() => reviewJob(j.id, "shortlisted")}>
+                            Shortlist
+                          </button>
+                        )}
+                        {j.status !== "rejected" && (
+                          <button
+                            type="button"
+                            onClick={() => reviewJob(j.id, "rejected")}
+                            className="border border-red-500/50 bg-red-500/10 px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-red-300 transition hover:bg-red-600 hover:text-white"
+                          >
+                            Reject
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => askDeleteJob(j)}
+                          className="border border-red-500 bg-red-600 px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-red-700"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         )}
 
@@ -2766,14 +2912,23 @@ const AdminPage = () => {
             </div>
 
             {/* Decision bar */}
-            <div className="grid gap-2 border-t border-white/10 bg-[#131315] px-6 py-4 sm:grid-cols-3">
-              <button
-                type="button"
-                onClick={() => reviewApplication(openApp.id, "rejected")}
-                className="border border-red-500/50 bg-red-500/10 px-4 py-3 text-xs font-extrabold uppercase tracking-wider text-red-300 transition hover:bg-red-600 hover:text-white"
-              >
-                Reject
-              </button>
+            <div className="grid grid-cols-2 gap-2 border-t border-white/10 bg-[#131315] px-6 py-4 sm:grid-cols-4">
+              <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-2">
+                <button
+                  type="button"
+                  onClick={() => reviewApplication(openApp.id, "rejected")}
+                  className="border border-red-500/50 bg-red-500/10 px-4 py-3 text-xs font-extrabold uppercase tracking-wider text-red-300 transition hover:bg-red-600 hover:text-white"
+                >
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  onClick={() => askDeleteApplication(openApp)}
+                  className="border border-red-500 bg-red-600 px-4 py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-red-700"
+                >
+                  Delete
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => reviewApplication(openApp.id, "more_info")}
