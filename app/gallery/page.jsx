@@ -188,6 +188,9 @@ const GalleryPage = () => {
                       quality={90}
                       className="object-cover transition duration-500 group-hover:scale-105"
                     />
+                    <span className="absolute left-0 top-0 bg-black/80 px-3 py-1.5 text-xs font-extrabold tracking-wider text-[#fdb515]">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
                   </button>
                 </li>
               ))}
