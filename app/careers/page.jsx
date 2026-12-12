@@ -2,9 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { Check, ImagePlus, X } from "lucide-react";
+import { Check, FileText, ImagePlus, X } from "lucide-react";
 import { api, errorText } from "@/app/lib/api";
-import { SHOP } from "@/app/lib/shop";
 
 const HEADER_IMAGE = "/background.jpg";
 
@@ -12,7 +11,9 @@ const MIN_PHOTOS = 10;
 const MAX_PHOTOS = 15;
 const MAX_PHOTO_MB = 5;
 const MAX_VIDEO_MB = 50;
+const MAX_RESUME_MB = 5;
 const MAX_SPECIALTIES = 10;
+const RESUME_TYPES = [".pdf", ".doc", ".docx"];
 
 const EXPERIENCE = [
   "Less than 1 year",
@@ -106,7 +107,22 @@ const ChooseRole = ({ onPick }) => (
   </div>
 );
 
-const Opportunities = ({ onBack }) => {
+const Received = () => (
+  <div className="py-10 text-center">
+    <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#fdb515] text-black">
+      <Check className="h-8 w-8" aria-hidden />
+    </span>
+    <h2 className="mt-6 text-3xl font-bold italic text-black" style={serif}>
+      Application received
+    </h2>
+    <p className="mx-auto mt-3 max-w-md text-sm text-black/70">
+      Thank you for applying to Comfort Zone. We will review your application
+      and contact you on the phone number you gave us.
+    </p>
+  </div>
+);
+
+const Opportunities = ({ onBack, onDone }) => {
   const [form, setForm] = useState({
     full_name: "",
     phone: "",
@@ -114,39 +130,68 @@ const Opportunities = ({ onBack }) => {
     location: "",
     about: "",
   });
-  const [opened, setOpened] = useState(false);
+  const [resume, setResume] = useState(null);
+  const [resumeError, setResumeError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   const updateField = (field) => (e) =>
     setForm((f) => ({ ...f, [field]: e.target.value }));
 
+  const onResumeChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    setResumeError("");
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    if (!RESUME_TYPES.some((ext) => name.endsWith(ext))) {
+      setResumeError("Upload your resume as a PDF or Word file.");
+      return;
+    }
+    if (file.size > MAX_RESUME_MB * 1024 * 1024) {
+      setResumeError(`Your resume must be under ${MAX_RESUME_MB}MB.`);
+      return;
+    }
+    setResume(file);
+  };
+
   const phoneOk = form.phone.replace(/\D/g, "").length >= 10;
-  const formOk =
-    form.full_name.trim().length > 1 &&
-    phoneOk &&
-    form.role.trim().length > 1 &&
-    form.location.trim().length > 1;
 
-  const submit = (e) => {
+  const missing = [];
+  if (form.full_name.trim().length < 2) missing.push("your full name");
+  if (!phoneOk) missing.push("a valid phone number");
+  if (form.role.trim().length < 2) missing.push("the role you want");
+  if (form.location.trim().length < 2) missing.push("where you live");
+  if (!resume) missing.push("your resume");
+
+  const formOk = missing.length === 0;
+
+  const submit = async (e) => {
     e.preventDefault();
-    if (!formOk) return;
+    if (!formOk || submitting) return;
 
-    const text = [
-      "Hello Comfort Zone,",
-      `I would like to apply for the ${form.role.trim()} role.`,
-      `Name: ${form.full_name.trim()}`,
-      `Phone: ${form.phone.trim()}`,
-      `Location: ${form.location.trim()}`,
-      form.about.trim() ? `About me: ${form.about.trim()}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
+    setSubmitting(true);
+    setError("");
 
-    window.open(
-      `https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(text)}`,
-      "_blank",
-      "noopener,noreferrer"
-    );
-    setOpened(true);
+    const data = new FormData();
+    data.append("full_name", form.full_name.trim());
+    data.append("phone", form.phone.trim());
+    data.append("role", form.role.trim());
+    data.append("location", form.location.trim());
+    data.append("about", form.about.trim());
+    data.append("resume", resume);
+
+    try {
+      await api("/api/barbers/jobs/", { method: "POST", body: data });
+      onDone();
+    } catch (err) {
+      if (err.status === 429) {
+        setError("Too many applications from this connection. Please try again later.");
+      } else {
+        setError(errorText(err));
+      }
+    }
+    setSubmitting(false);
   };
 
   return (
@@ -156,9 +201,8 @@ const Opportunities = ({ onBack }) => {
         Explore opportunities
       </h2>
       <p className="mt-2 text-sm text-black/70">
-        Tell us the role you want and a little about yourself. This opens
-        WhatsApp with your application ready. Press Send there to deliver it to
-        us.
+        Tell us the role you want, a little about yourself, and add your
+        resume.
       </p>
 
       {OPPORTUNITIES.length > 0 && (
@@ -257,13 +301,51 @@ const Opportunities = ({ onBack }) => {
           />
         </div>
 
+        <div>
+          <span className={labelClass}>Add your resume</span>
+          {resume ? (
+            <div className="flex items-center gap-3 border border-black/15 bg-[#faf6ec] px-4 py-3">
+              <FileText className="h-5 w-5 shrink-0 text-[#c98a00]" aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-black">
+                {resume.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => setResume(null)}
+                className="text-xs font-extrabold uppercase tracking-wider text-red-600 hover:underline"
+              >
+                Remove
+              </button>
+            </div>
+          ) : (
+            <label className="flex cursor-pointer items-center justify-center gap-2 border-2 border-dashed border-black/30 px-4 py-6 text-sm font-bold text-black transition hover:border-[#fdb515] hover:bg-[#fdb515]/10">
+              <FileText className="h-5 w-5 text-[#c98a00]" aria-hidden />
+              Add resume
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                onChange={onResumeChange}
+                className="sr-only"
+              />
+            </label>
+          )}
+          <p className="mt-1 text-[11px] text-black/50">
+            Required. PDF or Word file, under {MAX_RESUME_MB}MB.
+          </p>
+          {resumeError && (
+            <p className="mt-1 text-sm font-semibold text-red-600">{resumeError}</p>
+          )}
+        </div>
+
+        {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
+
         <div className="flex flex-col items-end gap-2">
-          <button type="submit" disabled={!formOk} style={slant} className={submitClass}>
-            Send on WhatsApp
+          <button type="submit" disabled={!formOk || submitting} style={slant} className={submitClass}>
+            {submitting ? "Sending..." : "Submit application"}
           </button>
-          {opened && (
-            <p className="text-right text-[11px] text-black/60">
-              WhatsApp opened. Press Send there to deliver your application.
+          {!formOk && (
+            <p className="text-right text-[11px] text-black/50">
+              Still needed: {missing.join(", ")}.
             </p>
           )}
         </div>
@@ -432,22 +514,11 @@ const CareersPage = () => {
       <section className="bg-[#faf6ec] px-6 py-14 sm:py-20">
         <div className="mx-auto max-w-3xl border border-black/10 bg-white p-6 sm:p-10">
           {done ? (
-            <div className="py-10 text-center">
-              <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#fdb515] text-black">
-                <Check className="h-8 w-8" aria-hidden />
-              </span>
-              <h2 className="mt-6 text-3xl font-bold italic text-black" style={serif}>
-                Application received
-              </h2>
-              <p className="mx-auto mt-3 max-w-md text-sm text-black/70">
-                Thank you for applying to Comfort Zone. We will review your
-                work and contact you on the phone number you gave us.
-              </p>
-            </div>
+            <Received />
           ) : path === null ? (
             <ChooseRole onPick={setPath} />
           ) : path === "other" ? (
-            <Opportunities onBack={() => setPath(null)} />
+            <Opportunities onBack={() => setPath(null)} onDone={() => setDone(true)} />
           ) : (
             <form onSubmit={submit} noValidate>
               <BackButton onClick={() => setPath(null)} />
