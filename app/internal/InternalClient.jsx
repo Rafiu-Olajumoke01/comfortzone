@@ -851,7 +851,6 @@ const AdminPage = () => {
       .sort((a, b) => b.sales - a.sales);
   })();
   const finDelta = sum(finPrev) ? Math.round(((finTotal - sum(finPrev)) / sum(finPrev)) * 100) : null;
-  const finExpenses = showDemo ? Math.round(finTotal * 0.27) : null;
 
   const finChart = stats.days.slice(-finDays).map((d, i, arr) => ({
     key: d.key,
@@ -1458,18 +1457,13 @@ const AdminPage = () => {
               Financial statement
             </Title>
 
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-3">
               <Tile label="Total sales" value={money(finTotal)} delta={finDelta} note="vs previous period" />
               <Tile label="Online payments" value={money(finOnline)} note="Paystack bookings" />
               <Tile
                 label="Walk-in sales"
                 value={money(finWalk)}
                 note={`${finWalkCount} walk-in${finWalkCount === 1 ? "" : "s"}`}
-              />
-              <Tile
-                label="Expenses"
-                value={finExpenses == null ? "Not tracked" : money(finExpenses)}
-                note={finExpenses == null ? "Expense tracking is not connected yet" : "Sample figure"}
               />
             </div>
 
