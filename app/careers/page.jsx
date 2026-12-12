@@ -12,6 +12,7 @@ const MIN_PHOTOS = 10;
 const MAX_PHOTOS = 15;
 const MAX_PHOTO_MB = 5;
 const MAX_VIDEO_MB = 50;
+const MAX_SPECIALTIES = 10;
 
 const EXPERIENCE = [
   "Less than 1 year",
@@ -19,15 +20,6 @@ const EXPERIENCE = [
   "3-5 years",
   "6-10 years",
   "10+ years",
-];
-
-const SPECIALTIES = [
-  { value: "fade", label: "Fade" },
-  { value: "kids_haircut", label: "Kids Haircut" },
-  { value: "beard", label: "Beard" },
-  { value: "hair_styling", label: "Hair Styling" },
-  { value: "afro", label: "Afro" },
-  { value: "other", label: "Other" },
 ];
 
 const YES_NO = [
@@ -50,6 +42,14 @@ const labelClass =
 
 const submitClass =
   "bg-[#fdb515] px-10 py-3.5 text-xs font-extrabold uppercase tracking-wider text-black transition hover:bg-black hover:text-[#fdb515] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#fdb515] disabled:hover:text-black";
+
+// One specialty per line. Numbers or dashes the person typed are removed.
+const parseSpecialties = (text) =>
+  text
+    .split("\n")
+    .map((line) => line.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, "").trim())
+    .filter(Boolean)
+    .slice(0, MAX_SPECIALTIES);
 
 const BackButton = ({ onClick }) => (
   <button
@@ -283,7 +283,7 @@ const CareersPage = () => {
     currently_working: "",
     willing_to_relocate: "",
   });
-  const [specialties, setSpecialties] = useState([]);
+  const [specialtyText, setSpecialtyText] = useState("");
   const [photos, setPhotos] = useState([]);
   const [video, setVideo] = useState(null);
   const [fileError, setFileError] = useState("");
@@ -303,10 +303,7 @@ const CareersPage = () => {
   const updateField = (field) => (e) =>
     setForm((f) => ({ ...f, [field]: e.target.value }));
 
-  const toggleSpecialty = (value) =>
-    setSpecialties((list) =>
-      list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
-    );
+  const specialtyList = parseSpecialties(specialtyText);
 
   const onPhotosChange = (e) => {
     const picked = Array.from(e.target.files || []);
@@ -361,7 +358,7 @@ const CareersPage = () => {
   if (form.full_name.trim().length < 2) missing.push("your full name");
   if (!phoneOk) missing.push("a valid phone number");
   if (form.years_of_experience === "") missing.push("years of experience");
-  if (specialties.length === 0) missing.push("a specialty");
+  if (specialtyList.length === 0) missing.push("your areas of specialty");
   if (form.location.trim().length < 2) missing.push("where you live");
   if (form.currently_working === "") missing.push("if you are presently working");
   if (form.willing_to_relocate === "") missing.push("if you can relocate within Lagos");
@@ -385,7 +382,7 @@ const CareersPage = () => {
     data.append("location", form.location.trim());
     data.append("currently_working", form.currently_working);
     data.append("willing_to_relocate", form.willing_to_relocate);
-    specialties.forEach((s) => data.append("specialties", s));
+    specialtyList.forEach((s) => data.append("specialties", s.slice(0, 100)));
     photos.forEach((file) => data.append("photos", file));
     data.append("video", video);
 
@@ -537,30 +534,21 @@ const CareersPage = () => {
                 </div>
 
                 <div>
-                  <span className={labelClass}>Specialty</span>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {SPECIALTIES.map((s) => {
-                      const selected = specialties.includes(s.value);
-                      return (
-                        <label
-                          key={s.value}
-                          className={`flex cursor-pointer items-center gap-2 border-2 px-3 py-2.5 text-sm font-bold transition ${
-                            selected
-                              ? "border-[#fdb515] bg-[#fdb515] text-black"
-                              : "border-black/10 text-black hover:border-black/40"
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selected}
-                            onChange={() => toggleSpecialty(s.value)}
-                            className="h-4 w-4 accent-black"
-                          />
-                          {s.label}
-                        </label>
-                      );
-                    })}
-                  </div>
+                  <label htmlFor="specialties" className={labelClass}>
+                    Your areas of specialty
+                  </label>
+                  <textarea
+                    id="specialties"
+                    rows={5}
+                    value={specialtyText}
+                    onChange={(e) => setSpecialtyText(e.target.value)}
+                    placeholder={"1. \n2. \n3. \n4. "}
+                    className={inputClass}
+                  />
+                  <p className="mt-1 text-[11px] text-black/50">
+                    List them one per line, for example fades, beard shaping or
+                    kids haircuts. Up to {MAX_SPECIALTIES}.
+                  </p>
                 </div>
 
                 <div>
