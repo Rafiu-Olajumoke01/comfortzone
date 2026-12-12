@@ -71,7 +71,7 @@ const GalleryPage = () => {
             .filter((g) => g.image)
             .map((g) => ({
               src: g.image,
-              alt: g.title || "Our work",
+              alt: "Comfort Zone haircut",
               category: "Latest",
               remote: true,
             }))
@@ -188,9 +188,6 @@ const GalleryPage = () => {
                       quality={90}
                       className="object-cover transition duration-500 group-hover:scale-105"
                     />
-                    <span className="absolute inset-x-0 bottom-0 translate-y-full bg-black/80 px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-[#fdb515] transition duration-300 group-hover:translate-y-0">
-                      {photo.remote ? photo.alt : photo.category}
-                    </span>
                   </button>
                 </li>
               ))}
