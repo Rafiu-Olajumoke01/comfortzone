@@ -60,13 +60,13 @@ const Navbar = () => {
             : "border-b border-transparent bg-transparent"
           }`}
       >
-        <nav className="mx-auto flex h-20 max-w-[1400px] items-center justify-between px-4 md:px-8">
+        <nav className="mx-auto flex h-24 max-w-[1400px] items-center justify-between px-4 md:h-28 md:px-8">
           {/* Logo */}
-          <Link href="/" className="flex items-center" aria-label="Comfort Zone home">
+          <Link href="/" className="flex shrink-0 items-center" aria-label="Comfort Zone home">
             <img
               src="/newlog.png"
               alt="Comfort Zone"
-              className="h-14 w-auto md:h-16"
+              className="h-20 w-auto object-contain md:h-24 lg:h-[104px]"
             />
           </Link>
 
