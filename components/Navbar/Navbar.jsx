@@ -64,7 +64,7 @@ const Navbar = () => {
           {/* Logo */}
           <Link href="/" className="flex items-center" aria-label="Comfort Zone home">
             <img
-              src="\1797255558450.jpg.jpeg"
+              src="public/logs.png"
               alt="Comfort Zone"
               className="h-14 w-auto md:h-16"
             />
