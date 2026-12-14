@@ -12,43 +12,26 @@ import { api } from "@/app/lib/api";
 const HEADER_IMAGE = "/background.jpg";
 
 // SAMPLE GALLERY: swap in the shop's best work. Images must be inside /public.
-// category must match one of the names in CATEGORIES below.
 const photos = [
-  { src: "/fade.jpg", alt: "Fade haircut", category: "Fades" },
-  { src: "/beard.jpg", alt: "Beard trim", category: "Beards" },
-  { src: "/haircuts.jpg", alt: "Classic haircut", category: "Haircuts" },
-  { src: "/hairline.jpg", alt: "Sharp hairline line-up", category: "Line-ups" },
-  { src: "/lineup.jpg", alt: "Line-up and shape-up", category: "Line-ups" },
-  { src: "/kids.jpg", alt: "Kids haircut", category: "Kids" },
-  { src: "/women.jpg", alt: "Women's styling", category: "Women" },
-  { src: "/newwomen.jpg", alt: "Women's hair", category: "Women" },
-  { src: "/homeservice.jpg", alt: "Home service haircut", category: "Home Service" },
-];
-
-const CATEGORIES = [
-  "All",
-  "Fades",
-  "Beards",
-  "Haircuts",
-  "Line-ups",
-  "Kids",
-  "Women",
-  "Home Service",
+  { src: "/fade.jpg", alt: "Fade haircut" },
+  { src: "/beard.jpg", alt: "Beard trim" },
+  { src: "/haircuts.jpg", alt: "Classic haircut" },
+  { src: "/hairline.jpg", alt: "Sharp hairline line-up" },
+  { src: "/lineup.jpg", alt: "Line-up and shape-up" },
+  { src: "/kids.jpg", alt: "Kids haircut" },
+  { src: "/women.jpg", alt: "Women's styling" },
+  { src: "/newwomen.jpg", alt: "Women's hair" },
+  { src: "/homeservice.jpg", alt: "Home service haircut" },
 ];
 
 const serif = { fontFamily: "'Playfair Display', Georgia, serif" };
 
 const GalleryPage = () => {
-  const [active, setActive] = useState("All");
   const [selected, setSelected] = useState(null); // index inside the filtered list
   const [live, setLive] = useState([]); // approved pictures from the shop's database
 
   // Live pictures come first so a newly approved photo shows at the top.
-  // They have no category yet, so they only appear under "All".
-  const allPhotos = [...live, ...photos];
-
-  const visible =
-    active === "All" ? allPhotos : allPhotos.filter((p) => p.category === active);
+  const visible = [...live, ...photos];
 
   const close = () => setSelected(null);
   const next = () => setSelected((i) => (i + 1) % visible.length);
@@ -72,7 +55,6 @@ const GalleryPage = () => {
             .map((g) => ({
               src: g.image,
               alt: "Comfort Zone haircut",
-              category: "Latest",
               remote: true,
             }))
         );
@@ -91,11 +73,6 @@ const GalleryPage = () => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [selected, visible.length]);
-
-  const changeCategory = (category) => {
-    setActive(category);
-    setSelected(null);
-  };
 
   return (
     <main>
@@ -136,34 +113,13 @@ const GalleryPage = () => {
         </div>
       </section>
 
-      {/* Filter + grid */}
+      {/* Photo grid */}
       <section className="bg-[#faf6ec] px-6 py-16 sm:py-24">
         <div className="mx-auto max-w-6xl">
-          {/* Filter buttons */}
-          <div
-            data-aos="fade-up"
-            className="flex flex-wrap justify-center gap-3"
-          >
-            {CATEGORIES.map((category) => (
-              <button
-                key={category}
-                type="button"
-                onClick={() => changeCategory(category)}
-                className={`px-5 py-2 text-xs font-extrabold uppercase tracking-wider transition ${
-                  active === category
-                    ? "bg-black text-[#fdb515]"
-                    : "border border-black/20 bg-white text-black hover:border-black"
-                }`}
-              >
-                {category}
-              </button>
-            ))}
-          </div>
-
           {/* Photo grid */}
           {visible.length === 0 ? (
             <p className="mt-16 text-center text-black/60">
-              No photos in this category yet.
+              No photos yet.
             </p>
           ) : (
             <ul className="mt-12 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">

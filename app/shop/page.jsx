@@ -110,6 +110,7 @@ const ShopPage = () => {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [origin, setOrigin] = useState("");
+  const [popup, setPopup] = useState(null);
   const audioRef = useRef(null);
   const seenRef = useRef(null);
 
@@ -128,6 +129,35 @@ const ShopPage = () => {
     });
   };
 
+  // A phone-style alert: a banner that drops from the top, plus a browser notification when this tab is not in front.
+  const notify = (list) => {
+    const b = list[0];
+    const text =
+      list.length > 1
+        ? `${list.length} new bookings are waiting`
+        : `${b.name} · ${b.service} · ${timeLabel(b.time)}`;
+    setPopup({ text });
+    if (
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      Notification.permission === "granted" &&
+      (document.hidden || !document.hasFocus())
+    ) {
+      try {
+        const n = new Notification("New booking - Comfort Zone", {
+          body: text,
+          tag: "cz-new-booking",
+          renotify: true,
+          requireInteraction: true,
+        });
+        n.onclick = () => {
+          window.focus();
+          n.close();
+        };
+      } catch {}
+    }
+  };
+
   const logout = () => {
     clearTokens();
     try {
@@ -140,8 +170,15 @@ const ShopPage = () => {
     try {
       const list = await api("/api/bookings/", { auth: true });
       const mapped = list.map(mapBooking);
-      const pendingIds = mapped.filter((b) => b.status === "pending" && b.paid).map((b) => b.id);
-      if (seenRef.current && pendingIds.some((id) => !seenRef.current.has(id))) beep();
+      const pending = mapped.filter((b) => b.status === "pending" && b.paid);
+      const pendingIds = pending.map((b) => b.id);
+      if (seenRef.current) {
+        const fresh = pending.filter((b) => !seenRef.current.has(b.id));
+        if (fresh.length > 0) {
+          beep();
+          notify(fresh);
+        }
+      }
       seenRef.current = new Set(pendingIds);
       setBookings(mapped);
       setOffline(false);
@@ -157,6 +194,11 @@ const ShopPage = () => {
       audioRef.current = new Ctx();
       audioRef.current.resume();
     }
+    try {
+      if ("Notification" in window && Notification.permission === "default") {
+        await Notification.requestPermission();
+      }
+    } catch {}
     try {
       await navigator.wakeLock?.request("screen");
     } catch {}
@@ -201,6 +243,12 @@ const ShopPage = () => {
     return () => clearTimeout(t);
   }, [toast]);
 
+  useEffect(() => {
+    if (!popup) return;
+    const t = setTimeout(() => setPopup(null), 12000);
+    return () => clearTimeout(t);
+  }, [popup]);
+
   const act = async (id, path, body, okText) => {
     setBusyId(id);
     try {
@@ -242,6 +290,25 @@ const ShopPage = () => {
     )
     .sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`));
 
+  // The browser tab title blinks while bookings are waiting, so you notice it from another tab.
+  useEffect(() => {
+    if (!started) return;
+    const base = "Shop bookings";
+    if (waiting.length === 0) {
+      document.title = base;
+      return;
+    }
+    let on = false;
+    const id = setInterval(() => {
+      on = !on;
+      document.title = on ? `🔔 (${waiting.length}) New booking!` : `(${waiting.length}) ${base}`;
+    }, 1000);
+    return () => {
+      clearInterval(id);
+      document.title = base;
+    };
+  }, [waiting.length, started]);
+
   if (!me) return null;
 
   const myName = me.first_name || me.name || (me.email ? me.email.split("@")[0] : "Barber");
@@ -261,6 +328,10 @@ const ShopPage = () => {
         >
           Start taking bookings
         </button>
+        <p className="mt-4 max-w-xs text-xs text-white/40">
+          When a booking arrives you will hear a sound and see an alert. Please tap Allow when your browser asks to
+          show notifications.
+        </p>
         <button
           type="button"
           onClick={logout}
@@ -282,6 +353,31 @@ const ShopPage = () => {
 
   return (
     <main className="min-h-screen bg-[#faf6ec] text-black">
+      <style>{`@keyframes cz-drop{from{transform:translateY(-130%);opacity:0}to{transform:translateY(0);opacity:1}}`}</style>
+      {popup && (
+        <div className="pointer-events-none fixed inset-x-0 top-4 z-[70] flex justify-center px-4">
+          <div
+            role="alert"
+            className="pointer-events-auto flex w-full max-w-md items-center gap-4 rounded-2xl border border-[#fdb515] bg-black px-5 py-4 text-white shadow-2xl [animation:cz-drop_.35s_ease-out]"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fdb515] text-black">
+              <BellRing className="h-5 w-5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-extrabold text-[#fdb515]">New booking</span>
+              <span className="block truncate text-sm text-white/80">{popup.text}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setPopup(null)}
+              aria-label="Close alert"
+              className="shrink-0 px-2 text-xl font-bold leading-none text-white/60 hover:text-white"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
       <header className="bg-black pb-10 pt-32 text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-8 px-6">
           <div>
@@ -423,40 +519,6 @@ const ShopPage = () => {
         </section>
       </div>
 
-      <section className="bg-black py-14 text-white">
-        <div className="mx-auto max-w-7xl px-6">
-          <div className="mb-10 max-w-xl">
-            <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-              Scan with your phone camera
-            </h2>
-            <p className="mt-3 text-lg text-white/60">
-              Point your camera at a code and tap the link. No app and no sign up needed.
-            </p>
-            <div className="mt-6 h-1 w-24 bg-[#fdb515]" />
-          </div>
-
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {QR_LINKS.map(({ title, note, path, icon: Icon }) => (
-              <li
-                key={path}
-                className="flex flex-col items-center rounded-3xl bg-white p-6 text-center text-black"
-              >
-                <span className="mb-4 flex items-center gap-2 text-lg font-extrabold">
-                  <Icon className="h-5 w-5 text-[#fdb515]" aria-hidden />
-                  {title}
-                </span>
-                <span className="flex h-[188px] w-[188px] items-center justify-center rounded-2xl border border-black/10 p-3">
-                  {origin && (
-                    <QRCodeSVG value={`${origin}${path}`} size={160} level="M" bgColor="#ffffff" fgColor="#000000" />
-                  )}
-                </span>
-                <span className="mt-4 text-sm font-bold text-black/60">{note}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
       <section className="mx-auto max-w-7xl px-6 py-14">
         <div className="mb-5 flex items-center justify-between gap-3">
           <h2 className={heading}>All bookings</h2>
@@ -551,6 +613,40 @@ const ShopPage = () => {
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="bg-black py-14 text-white">
+        <div className="mx-auto max-w-7xl px-6">
+          <div className="mb-10 max-w-xl">
+            <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+              Scan with your phone camera
+            </h2>
+            <p className="mt-3 text-lg text-white/60">
+              Point your camera at a code and tap the link. No app and no sign up needed.
+            </p>
+            <div className="mt-6 h-1 w-24 bg-[#fdb515]" />
+          </div>
+
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {QR_LINKS.map(({ title, note, path, icon: Icon }) => (
+              <li
+                key={path}
+                className="flex flex-col items-center rounded-3xl bg-white p-6 text-center text-black"
+              >
+                <span className="mb-4 flex items-center gap-2 text-lg font-extrabold">
+                  <Icon className="h-5 w-5 text-[#fdb515]" aria-hidden />
+                  {title}
+                </span>
+                <span className="flex h-[188px] w-[188px] items-center justify-center rounded-2xl border border-black/10 p-3">
+                  {origin && (
+                    <QRCodeSVG value={`${origin}${path}`} size={160} level="M" bgColor="#ffffff" fgColor="#000000" />
+                  )}
+                </span>
+                <span className="mt-4 text-sm font-bold text-black/60">{note}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       {toast && (
