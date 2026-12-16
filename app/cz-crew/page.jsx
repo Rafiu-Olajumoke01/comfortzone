@@ -172,62 +172,7 @@ const withShare = (j) => {
 };
 
 /* ================================================================== */
-/*  3. SAMPLE DATA (only shown when "Sample data" is ON)               */
-/* ================================================================== */
-
-const DEMO_SERVICES = [
-  ["Classic Haircut", 5000],
-  ["Skin Fade", 6000],
-  ["Beard Trim", 3000],
-  ["Line-up & Shape-up", 2000],
-  ["Hair + Beard", 8000],
-  ["Home Service", 15000],
-];
-const DEMO_PEOPLE = [
-  "Tunde Bakare",
-  "Emeka Obi",
-  "David Adeyemi",
-  "Sola Martins",
-  "Kelvin Okoro",
-  "Ife Balogun",
-  "Chidi Nwosu",
-  "Femi Johnson",
-  "Bayo Adewale",
-  "Segun Ojo",
-];
-const DEMO_SLOTS = ["09:00", "10:30", "11:30", "12:30", "14:00", "15:30", "16:30", "18:00"];
-
-const makeDemoJobs = () => {
-  let seed = 11;
-  const rnd = () => {
-    seed = (seed * 9301 + 49297) % 233280;
-    return seed / 233280;
-  };
-  const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
-  const list = [];
-  for (let day = 0; day <= 89; day++) {
-    const count = 2 + Math.floor(rnd() * 4) + (day < 30 ? 1 : 0);
-    const slots = [...DEMO_SLOTS].sort(() => rnd() - 0.5).slice(0, count).sort();
-    slots.forEach((time) => {
-      const [service, amount] = pick(DEMO_SERVICES);
-      const walkIn = rnd() < 0.3;
-      list.push({
-        id: 7000 + list.length,
-        name: pick(DEMO_PEOPLE),
-        service,
-        amount,
-        date: dayKey(-day),
-        time,
-        walkIn,
-        method: walkIn ? pick(METHODS) : "online",
-      });
-    });
-  }
-  return list;
-};
-
-/* ================================================================== */
-/*  4. SMALL UI PIECES                                                 */
+/*  3. SMALL UI PIECES                                                 */
 /* ================================================================== */
 
 const Title = ({ children, sub, action }) => (
@@ -403,7 +348,7 @@ const HBars = ({ rows, format = (v) => v }) => {
 };
 
 /* ================================================================== */
-/*  5. NUMBERS                                                         */
+/*  4. NUMBERS                                                         */
 /* ================================================================== */
 
 const buildStats = (rawJobs) => {
@@ -453,10 +398,10 @@ const buildStats = (rawJobs) => {
 };
 
 /* ================================================================== */
-/*  6. OVERVIEW                                                        */
+/*  5. OVERVIEW                                                        */
 /* ================================================================== */
 
-const Overview = ({ name, today, fetchedAt, now, busy, error, onClock, stats, showDemo }) => {
+const Overview = ({ name, today, fetchedAt, now, busy, error, onClock, stats }) => {
   const signedIn = Boolean(today?.signed_in_at);
   const onShift = Boolean(today?.clocked_in);
   const liveMinutes =
@@ -489,11 +434,7 @@ const Overview = ({ name, today, fetchedAt, now, busy, error, onClock, stats, sh
 
   return (
     <div>
-      <Title
-        sub={`${now.toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long" })} · ${
-          showDemo ? "Sample data" : "Live data"
-        }`}
-      >
+      <Title sub={now.toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long" })}>
         {greeting(now)}, <span className="text-[#fdb515]">{name}</span>
       </Title>
 
@@ -659,10 +600,10 @@ const Overview = ({ name, today, fetchedAt, now, busy, error, onClock, stats, sh
 };
 
 /* ================================================================== */
-/*  7. EARNINGS                                                        */
+/*  6. EARNINGS                                                        */
 /* ================================================================== */
 
-const Earnings = ({ stats, showDemo }) => {
+const Earnings = ({ stats }) => {
   const [period, setPeriod] = useState(30);
   const [limit, setLimit] = useState(PAGE_SIZE);
 
@@ -706,7 +647,7 @@ const Earnings = ({ stats, showDemo }) => {
   return (
     <div>
       <Title
-        sub={`${showDemo ? "Sample data" : "Live data"} · Paystack fee off first, then ${BARBER_PERCENT}% to you`}
+        sub={`Paystack fee off first, then ${BARBER_PERCENT}% to you`}
         action={
           <div className="flex flex-wrap gap-1">
             {[7, 30, 90].map((n) => (
@@ -757,11 +698,7 @@ const Earnings = ({ stats, showDemo }) => {
         </div>
 
         {dayRows.length === 0 ? (
-          <Empty>
-            {showDemo
-              ? "No jobs in this period."
-              : "No earnings yet. Jobs recorded against your name will appear here. Turn on Sample data to preview this page."}
-          </Empty>
+          <Empty>No earnings in this period. Jobs recorded against your name will appear here.</Empty>
         ) : (
           <>
             <div className="overflow-x-auto border border-white/10 bg-[#262629]">
@@ -806,7 +743,7 @@ const Earnings = ({ stats, showDemo }) => {
 };
 
 /* ================================================================== */
-/*  8. GALLERY                                                         */
+/*  7. GALLERY                                                         */
 /* ================================================================== */
 
 const Gallery = ({ items, setItems, notify }) => {
@@ -957,7 +894,7 @@ const Gallery = ({ items, setItems, notify }) => {
 };
 
 /* ================================================================== */
-/*  9. PROFILE                                                         */
+/*  8. PROFILE                                                         */
 /* ================================================================== */
 
 const Profile = ({ notify }) => {
@@ -1088,7 +1025,7 @@ const Profile = ({ notify }) => {
 };
 
 /* ================================================================== */
-/*  10. THE PAGE                                                       */
+/*  9. THE PAGE                                                       */
 /* ================================================================== */
 
 const BarberDashboard = () => {
@@ -1102,12 +1039,10 @@ const BarberDashboard = () => {
   const [error, setError] = useState("");
   const [items, setItems] = useState([]);
   const [jobs, setJobs] = useState([]);
-  const [showDemo, setShowDemo] = useState(false);
   const [toast, setToast] = useState("");
 
   const ready = now !== null;
-  const demoJobs = useMemo(() => (ready ? makeDemoJobs() : []), [ready]);
-  const stats = useMemo(() => (ready ? buildStats(showDemo ? demoJobs : jobs) : null), [ready, showDemo, demoJobs, jobs]);
+  const stats = useMemo(() => (ready ? buildStats(jobs) : null), [ready, jobs]);
 
   const logout = () => {
     clearTokens();
@@ -1217,13 +1152,10 @@ const BarberDashboard = () => {
           ))}
         </nav>
 
-        <p className="mt-auto hidden border-t border-white/10 px-6 pt-4 text-xs text-white/40 lg:block">
-          {showDemo ? "Showing sample data." : "Showing live data."}
-        </p>
         <button
           type="button"
           onClick={logout}
-          className="hidden items-center gap-3 px-6 py-4 text-left text-sm font-bold text-white/60 transition hover:text-white lg:flex"
+          className="mt-auto hidden items-center gap-3 border-t border-white/10 px-6 py-4 text-left text-sm font-bold text-white/60 transition hover:text-white lg:flex"
         >
           <LogOut className="h-4 w-4" aria-hidden /> Log out
         </button>
@@ -1231,19 +1163,6 @@ const BarberDashboard = () => {
 
       <section className="min-w-0 flex-1 px-5 py-6 sm:px-8">
         <div className="mx-auto max-w-5xl">
-          {(tab === "overview" || tab === "earnings") && (
-            <button
-              type="button"
-              onClick={() => setShowDemo((v) => !v)}
-              className={`mb-6 flex w-full items-center justify-between border border-white/10 px-4 py-3 text-left text-xs font-extrabold uppercase tracking-wider transition sm:w-60 ${
-                showDemo ? "bg-[#fdb515] text-black" : "bg-[#262629] text-white/60 hover:text-white"
-              }`}
-            >
-              Sample data
-              <span>{showDemo ? "On" : "Off"}</span>
-            </button>
-          )}
-
           {tab === "overview" && (
             <Overview
               name={name}
@@ -1254,10 +1173,9 @@ const BarberDashboard = () => {
               error={error}
               onClock={clock}
               stats={stats}
-              showDemo={showDemo}
             />
           )}
-          {tab === "earnings" && <Earnings stats={stats} showDemo={showDemo} />}
+          {tab === "earnings" && <Earnings stats={stats} />}
           {tab === "gallery" && <Gallery items={items} setItems={setItems} notify={setToast} />}
           {tab === "profile" && <Profile notify={setToast} />}
 
