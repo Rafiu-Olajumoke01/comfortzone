@@ -1105,8 +1105,9 @@ const BarberDashboard = () => {
   const [showDemo, setShowDemo] = useState(false);
   const [toast, setToast] = useState("");
 
-  const demoJobs = useMemo(() => makeDemoJobs(), []);
-  const stats = useMemo(() => buildStats(showDemo ? demoJobs : jobs), [showDemo, demoJobs, jobs]);
+  const ready = now !== null;
+  const demoJobs = useMemo(() => (ready ? makeDemoJobs() : []), [ready]);
+  const stats = useMemo(() => (ready ? buildStats(showDemo ? demoJobs : jobs) : null), [ready, showDemo, demoJobs, jobs]);
 
   const logout = () => {
     clearTokens();
