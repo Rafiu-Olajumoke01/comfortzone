@@ -884,20 +884,49 @@ const AdminPage = () => {
 
   const notify = (text) => setToast(text);
 
-  // Admin can only view bookings and contact the customer. Barbers confirm and complete them.
-  const bookingActions = (b) =>
-    b.phone ? (
-      <div className="flex items-center gap-2">
-        <a href={whatsapp(b.phone)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${b.name}`} className={iconBtn}>
-          <MessageCircle className="h-4 w-4" aria-hidden />
-        </a>
-        <a href={`tel:${b.phone}`} aria-label={`Call ${b.name}`} className={iconBtn}>
-          <Phone className="h-4 w-4" aria-hidden />
-        </a>
-      </div>
-    ) : (
-      <span className="text-xs text-white/40">No phone</span>
-    );
+  const askDeleteBooking = (b) =>
+    setConfirm({
+      title: `Delete ${b.ref}?`,
+      body: `${b.name} · ${b.service} · ${money(b.amount)}. This removes the booking and its payment from your lists and sales figures. The record is kept in the database.`,
+      label: "Delete booking",
+      run: async () => {
+        try {
+          await api(`/api/bookings/${b.id}/delete/`, { method: "POST", auth: true });
+          setBookings((list) => list.filter((x) => x.id !== b.id));
+          notify("Booking deleted.");
+        } catch (err) {
+          notify(errorText(err));
+        }
+      },
+    });
+
+  // Admin can contact the customer and delete a booking. Barbers confirm and complete them.
+  const bookingActions = (b) => (
+    <div className="flex items-center gap-2">
+      {b.phone ? (
+        <>
+          <a href={whatsapp(b.phone)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${b.name}`} className={iconBtn}>
+            <MessageCircle className="h-4 w-4" aria-hidden />
+          </a>
+          <a href={`tel:${b.phone}`} aria-label={`Call ${b.name}`} className={iconBtn}>
+            <Phone className="h-4 w-4" aria-hidden />
+          </a>
+        </>
+      ) : (
+        <span className="text-xs text-white/40">No phone</span>
+      )}
+      {!showDemo && (
+        <button
+          type="button"
+          onClick={() => askDeleteBooking(b)}
+          aria-label={`Delete ${b.ref}`}
+          className="flex h-8 w-8 shrink-0 items-center justify-center border border-white/15 text-red-300 transition hover:bg-red-600 hover:text-white"
+        >
+          <Trash2 className="h-4 w-4" aria-hidden />
+        </button>
+      )}
+    </div>
+  );
 
   const changePassword = async () => {
     setPwError("");

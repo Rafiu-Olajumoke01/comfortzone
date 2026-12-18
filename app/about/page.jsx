@@ -48,11 +48,10 @@ const reasons = [
   },
 ];
 
-// SAMPLE TEAM: replace with the real barbers' names and roles
 const team = [
-  { name: "Barber One", role: "Head Barber" },
-  { name: "Barber Two", role: "Fade Specialist" },
-  { name: "Barber Three", role: "Beard and Line-up" },
+  { title: "Mr.", name: "Kabeer", role: "Professional Barber" },
+  { title: "Mr.", name: "Waris", role: "Professional Barber" },
+  { title: "Ms.", name: "Olajumoke", role: "Professional Barber" },
 ];
 
 const serif = { fontFamily: "'Playfair Display', Georgia, serif" };
@@ -243,7 +242,7 @@ const AboutPage = () => {
           </div>
 
           <ul className="mt-12 grid gap-6 sm:grid-cols-3">
-            {team.map(({ name, role }, i) => (
+            {team.map(({ title, name, role }, i) => (
               <li
                 key={name}
                 data-aos="fade-up"
@@ -255,7 +254,7 @@ const AboutPage = () => {
                   {name.charAt(0)}
                 </span>
                 <h3 className="mt-5 text-lg font-extrabold uppercase tracking-wide">
-                  {name}
+                  {title} {name}
                 </h3>
                 <p className="mt-1 text-sm text-white/60">{role}</p>
               </li>
