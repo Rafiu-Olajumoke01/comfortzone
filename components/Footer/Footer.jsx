@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Clock, MapPin, MessageCircle, Phone } from "lucide-react";
 import { SHOP } from "@/app/lib/shop";
+import { api } from "@/app/lib/api";
 
 const SOCIALS = [{ label: "Instagram", href: SHOP.instagram }];
 
@@ -17,9 +18,16 @@ const QUICK_LINKS = [
 
 const Footer = () => {
   const [year, setYear] = useState(2026);
+  const [hours, setHours] = useState(SHOP.hours);
 
   useEffect(() => {
     setYear(new Date().getFullYear());
+  }, []);
+
+  useEffect(() => {
+    api("/api/bookings/hours/")
+      .then((data) => setHours(data.hours))
+      .catch(() => null);
   }, []);
 
   return (
@@ -78,7 +86,7 @@ const Footer = () => {
             Opening Hours
           </h3>
           <ul className="mt-5 space-y-4">
-            {SHOP.hours.map(({ days, time }) => (
+            {hours.map(({ days, time }) => (
               <li key={days} className="flex items-start gap-3 text-sm">
                 <Clock
                   className="mt-0.5 h-4 w-4 shrink-0 text-[#fdb515]"

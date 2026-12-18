@@ -16,7 +16,7 @@ import {
 
 const HEADER_IMAGE = "/background.jpg";
 
-const OPEN_HOURS = { 0: [14, 19], default: [9, 20] };
+const OPEN_HOURS = { 0: [9, 22], default: [8, 22] };
 
 const MAX_MONTHS_AHEAD = 3;
 const MINUTE_STEP = 5;

@@ -5,7 +5,7 @@ export const SHOP = {
   whatsapp: "2348033295456",
   instagram: "https://www.instagram.com/comfortzonebarbers/",
   hours: [
-    { days: "Mon - Sat", time: "9:00 AM - 8:00 PM" },
-    { days: "Sunday", time: "2:00 PM - 7:00 PM" },
+    { days: "Mon - Sat", time: "8:00 AM - 10:00 PM" },
+    { days: "Sunday", time: "9:00 AM - 10:00 PM" },
   ],
 };
