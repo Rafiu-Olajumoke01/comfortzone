@@ -65,18 +65,6 @@ const Hero = () => {
               Walk In
             </Link>
           </div>
-
-          <div className="mt-6 space-y-1 text-xs text-white/75">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-white/90">
-              Opening Hours
-            </p>
-            <p>
-              <span className="font-semibold text-white">Mon – Sat</span> 8:00 AM – 10:00 PM
-            </p>
-            <p>
-              <span className="font-semibold text-white">Sunday</span> 10:00 AM – 10:00 PM
-            </p>
-          </div>
         </div>
       </div>
 
