@@ -98,6 +98,12 @@ const mapBooking = (b) => ({
   acceptedBy: first(b.barber_name),
 });
 
+const PaidTag = () => (
+  <span className={`${badge} gap-1 bg-green-100 text-green-800`}>
+    <Check className="h-3 w-3" aria-hidden /> Payment received
+  </span>
+);
+
 const ShopPage = () => {
   const router = useRouter();
   const [started, setStarted] = useState(false);
@@ -455,6 +461,9 @@ const ShopPage = () => {
                           </span>
                         )}
                       </span>
+                      <span className="mt-2 block">
+                        <PaidTag />
+                      </span>
                     </span>
                     <span className="flex items-center gap-3">
                       <button
@@ -511,7 +520,10 @@ const ShopPage = () => {
                       {b.acceptedBy && ` · ${b.acceptedBy}`}
                     </span>
                   </span>
-                  <span className={`${badge} shrink-0 ${STATUS_CLASS[b.status]}`}>{STATUS_LABEL[b.status]}</span>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    {b.paid && <PaidTag />}
+                    <span className={`${badge} ${STATUS_CLASS[b.status]}`}>{STATUS_LABEL[b.status]}</span>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -571,6 +583,7 @@ const ShopPage = () => {
                   </span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2">
+                  {b.paid && b.status !== "cancelled" && <PaidTag />}
                   {!b.paid && b.status !== "cancelled" && (
                     <span className={`${badge} bg-red-50 text-red-700`}>Unpaid</span>
                   )}

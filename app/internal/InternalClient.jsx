@@ -400,6 +400,12 @@ const Badge = ({ status }) => (
   </span>
 );
 
+const PaidTag = () => (
+  <span className="inline-flex items-center gap-1 bg-emerald-400/15 px-2 py-1 text-xs font-extrabold text-emerald-300">
+    <Check className="h-3 w-3" aria-hidden /> Payment received
+  </span>
+);
+
 const MethodBadge = ({ method, walkIn }) => (
   <span
     className="inline-flex items-center gap-2 border border-white/15 px-2.5 py-1 text-xs font-extrabold text-white/80"
@@ -1622,6 +1628,7 @@ const AdminPage = () => {
                             {b.barberFull && ` · ${firstName(b.barberFull)}`}
                           </span>
                         </span>
+                        {b.paid && <PaidTag />}
                         <Badge status={b.status} />
                       </li>
                     ))}
@@ -1762,7 +1769,9 @@ const AdminPage = () => {
                           <td className="px-4 py-3 text-white/70">{firstName(b.barberFull)}</td>
                           <td className="px-4 py-3 font-extrabold text-white">
                             {money(b.amount)}
-                            {!b.paid && <span className="block text-xs font-bold text-amber-300">Unpaid</span>}
+                            <span className="mt-1 block">
+                              {b.paid ? <PaidTag /> : <span className="text-xs font-bold text-amber-300">Unpaid</span>}
+                            </span>
                           </td>
                           <td className="px-4 py-3">
                             <Badge status={b.status} />
@@ -1790,6 +1799,9 @@ const AdminPage = () => {
                       <p className="text-sm font-extrabold text-white">
                         {money(b.amount)} <span className="font-normal text-white/50">· {firstName(b.barberFull)}</span>
                       </p>
+                      <div>
+                        {b.paid ? <PaidTag /> : <span className="text-xs font-bold text-amber-300">Unpaid</span>}
+                      </div>
                       {bookingActions(b)}
                     </li>
                   ))}
