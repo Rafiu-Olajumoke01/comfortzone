@@ -9,6 +9,7 @@ import {
   Check,
   Home,
   Images,
+  MapPin,
   Scissors,
   Wallet,
   WifiOff,
@@ -94,6 +95,7 @@ const mapBooking = (b) => ({
   status: b.status,
   paid: b.is_paid,
   home: /home/i.test(b.service_name || ""),
+  notes: b.notes || "",
   barberId: b.barber ?? null,
   acceptedBy: first(b.barber_name),
 });
@@ -461,6 +463,12 @@ const ShopPage = () => {
                           </span>
                         )}
                       </span>
+                      {b.home && b.notes && (
+                        <span className="mt-2 flex items-start gap-2 text-base font-bold text-black">
+                          <MapPin className="mt-1 h-4 w-4 shrink-0 text-[#c98a00]" aria-hidden />
+                          {b.notes}
+                        </span>
+                      )}
                       <span className="mt-2 block">
                         <PaidTag />
                       </span>
@@ -519,6 +527,12 @@ const ShopPage = () => {
                       {b.service}
                       {b.acceptedBy && ` · ${b.acceptedBy}`}
                     </span>
+                    {b.home && b.notes && (
+                      <span className="mt-0.5 flex items-start gap-1 text-xs font-semibold text-black/70">
+                        <MapPin className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+                        {b.notes}
+                      </span>
+                    )}
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-1">
                     {b.paid && <PaidTag />}
@@ -581,6 +595,12 @@ const ShopPage = () => {
                   <span className="mt-0.5 block text-sm text-black/60">
                     {b.service} · {dateLabel(b.date)}, {timeLabel(b.time)}
                   </span>
+                  {b.home && b.notes && (
+                    <span className="mt-0.5 flex items-start gap-1 text-xs font-semibold text-black/70">
+                      <MapPin className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+                      {b.notes}
+                    </span>
+                  )}
                 </span>
                 <span className="flex flex-wrap items-center gap-2">
                   {b.paid && b.status !== "cancelled" && <PaidTag />}

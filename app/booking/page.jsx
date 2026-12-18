@@ -161,7 +161,10 @@ const [dateText, setDateText] = useState("");
         setServices(mapped);
         setServicesState("ready");
         const wanted = new URLSearchParams(window.location.search).get("service");
-        const chosen = mapped.find((s) => String(s.id) === wanted);
+        const chosen =
+          wanted === "home"
+            ? mapped.find((s) => s.home)
+            : mapped.find((s) => String(s.id) === wanted);
         if (chosen) {
           setService((current) => current || chosen);
           setStep((current) => (current === 0 ? 1 : current));

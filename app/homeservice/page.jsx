@@ -9,7 +9,7 @@ import { CalendarCheck, Home, MapPin, MessageCircle, Scissors } from "lucide-rea
 
 // Change these to the real details
 const WHATSAPP_NUMBER = "2348033295456";
-const BOOKING_LINK = "/booking";
+const BOOKING_LINK = "/booking?service=home";
 const HEADER_IMAGE = "/background.jpg";
 const SIDE_IMAGE = "/homeservice.jpg";
 const PRICE = "From ₦15,000";
